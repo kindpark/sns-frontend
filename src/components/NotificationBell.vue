@@ -1,0 +1,47 @@
+<script setup lang="ts">
+import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { useRouter } from 'vue-router'
+import { useNotificationStore } from '@/stores/notifications'
+import { timeAgo } from '@/utils/format'
+import type { AppNotification } from '@/api/types'
+
+const store = useNotificationStore()
+const router = useRouter()
+const open = ref(false)
+const root = ref<HTMLElement | null>(null)
+
+function toggle() {
+  open.value = !open.value
+  if (open.value) store.markAllRead()
+}
+
+function go(n: AppNotification) {
+  open.value = false
+  if (n.postId) router.push({ name: 'post', params: { id: n.postId } })
+}
+
+function onDocClick(e: MouseEvent) {
+  if (root.value && !root.value.contains(e.target as Node)) open.value = false
+}
+
+onMounted(() => document.addEventListener('click', onDocClick))
+onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
+</script>
+
+<template>
+  <div ref="root" class="bell">
+    <button class="btn ghost bell-btn" :aria-label="`알림 ${store.unreadCount}개`" @click="toggle">
+      🔔
+      <span v-if="store.unreadCount" class="badge">{{ store.unreadCount > 9 ? '9+' : store.unreadCount }}</span>
+      <span class="dot" :class="{ on: store.connected }" :title="store.connected ? '실시간 연결됨' : '연결 중…'" />
+    </button>
+
+    <div v-if="open" class="dropdown">
+      <p v-if="!store.items.length" class="empty">새 알림이 없습니다.</p>
+      <button v-for="n in store.items" :key="n.id" class="notif" @click="go(n)">
+        <span>{{ n.message }}</span>
+        <small>{{ timeAgo(n.createdAt) }}</small>
+      </button>
+    </div>
+  </div>
+</template>
