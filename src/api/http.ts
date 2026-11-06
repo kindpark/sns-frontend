@@ -4,19 +4,15 @@ import type { ApiErrorBody } from './types'
 
 export const http = axios.create({ baseURL: '/api/v1', timeout: 10000 })
 
-http.interceptors.request.use((config) => {
-  const token = useAuthStore().token
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
-
+// 쿠키는 같은 출처 요청에 브라우저가 자동으로 붙인다. (개발 시에는 Vite 프록시, 배포 시에는 Nginx 가 같은 출처로 묶어 준다)
 http.interceptors.response.use(
   (res) => res,
   (error: AxiosError<ApiErrorBody>) => {
     const isLogin = error.config?.url?.includes('/users/login')
     if (error.response?.status === 401 && !isLogin) {
-      // 토큰 만료/위조: 로그아웃하면 App.vue 의 watcher 가 로그인 화면으로 보낸다
-      useAuthStore().logout()
+      // 쿠키 없음/토큰 만료: 상태를 비우면 App.vue 의 watcher 가 로그인 화면으로 보낸다
+      // logout() 은 서버를 다시 호출하므로 여기서 쓰지 않는다
+      useAuthStore().clear()
     }
     return Promise.reject(error)
   }

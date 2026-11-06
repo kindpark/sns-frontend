@@ -1,40 +1,33 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { userApi } from '@/api'
+import type { CurrentUser } from '@/api/types'
 
-interface TokenUser {
-  id: number
-  nickname: string
-  exp: number
-}
-
-const TOKEN_KEY = 'sns.token'
-
-function decode(token: string): TokenUser | null {
-  try {
-    const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
-    const bytes = Uint8Array.from(atob(payload), (c) => c.charCodeAt(0))
-    const claims = JSON.parse(new TextDecoder().decode(bytes))
-    const user: TokenUser = { id: Number(claims.sub), nickname: claims.nickname ?? '', exp: claims.exp }
-    if (!Number.isFinite(user.id) || user.exp * 1000 <= Date.now()) return null
-    return user
-  } catch {
-    return null
-  }
-}
-
+/**
+ * 토큰은 httpOnly 쿠키에 있어 JavaScript 로 읽을 수 없다.
+ * 로그인 여부는 서버의 GET /users/me 응답으로 판단한다.
+ */
 export const useAuthStore = defineStore('auth', () => {
-  const stored = localStorage.getItem(TOKEN_KEY)
-  const token = ref<string | null>(stored && decode(stored) ? stored : null)
-  if (!token.value) localStorage.removeItem(TOKEN_KEY)
-
-  const user = computed(() => (token.value ? decode(token.value) : null))
+  const user = ref<CurrentUser | null>(null)
   const isAuthenticated = computed(() => user.value !== null)
+  let restoring: Promise<void> | null = null
+
+  async function fetchMe() {
+    const { data } = await userApi.me()
+    user.value = data
+  }
+
+  /** 새로고침 직후 쿠키로 로그인 상태를 복원한다. 라우터 가드가 호출하며 실제 요청은 한 번만 보낸다. */
+  function restore() {
+    restoring ??= fetchMe().catch(() => {
+      user.value = null
+    })
+    return restoring
+  }
 
   async function login(email: string, password: string) {
-    const { data } = await userApi.login(email, password)
-    token.value = data.accessToken
-    localStorage.setItem(TOKEN_KEY, data.accessToken)
+    await userApi.login(email, password)
+    await fetchMe()
   }
 
   async function signup(email: string, password: string, nickname: string) {
@@ -42,10 +35,16 @@ export const useAuthStore = defineStore('auth', () => {
     await login(email, password)
   }
 
-  function logout() {
-    token.value = null
-    localStorage.removeItem(TOKEN_KEY)
+  /** 실패하면 쿠키가 남아 있으므로 로그인 상태를 유지하고 예외를 호출한 쪽에 넘긴다. */
+  async function logout() {
+    await userApi.logout()
+    clear()
   }
 
-  return { token, user, isAuthenticated, login, signup, logout }
+  /** 서버 호출 없이 화면의 로그인 상태만 비운다. 401 처리에서 사용한다. */
+  function clear() {
+    user.value = null
+  }
+
+  return { user, isAuthenticated, restore, login, signup, logout, clear }
 })

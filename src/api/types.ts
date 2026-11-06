@@ -33,6 +33,13 @@ export interface CommentPage {
   nextCursor: number | null
 }
 
+/** GET /users/me 응답 (로그인한 본인 정보) */
+export interface CurrentUser {
+  id: number
+  email: string
+  nickname: string
+}
+
 export interface PublicUser {
   id: number
   nickname: string

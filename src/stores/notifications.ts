@@ -9,8 +9,8 @@ class FatalError extends Error {}
 const MAX_ITEMS = 50
 
 /**
- * SSE 구독. 브라우저 EventSource 는 Authorization 헤더를 못 보내므로 fetch 기반 구현을 사용한다.
- * 끊기면 라이브러리가 자동 재연결하고, 401 은 재시도하지 않는다.
+ * SSE 구독. 인증은 쿠키로 처리한다.
+ * 끊기면 라이브러리가 자동 재연결하고, 401 은 재시도하지 않는다. (응답 상태 코드를 봐야 해서 fetch 기반 구현을 사용한다)
  */
 export const useNotificationStore = defineStore('notifications', () => {
   const items = ref<AppNotification[]>([])
@@ -31,12 +31,11 @@ export const useNotificationStore = defineStore('notifications', () => {
 
   function start() {
     const auth = useAuthStore()
-    if (controller || !auth.token) return
+    if (controller || !auth.isAuthenticated) return
     controller = new AbortController()
-    const token = auth.token
 
     fetchEventSource('/api/v1/notifications/subscribe', {
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
       signal: controller.signal,
       openWhenHidden: true,
       async onopen(res) {
@@ -45,7 +44,7 @@ export const useNotificationStore = defineStore('notifications', () => {
           return
         }
         if (res.status === 401) {
-          auth.logout()
+          auth.clear()
           throw new FatalError('unauthorized')
         }
         throw new Error(`SSE open failed: ${res.status}`) // 재시도

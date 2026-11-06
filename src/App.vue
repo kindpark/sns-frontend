@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { errorMessage } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
 import NotificationBell from '@/components/NotificationBell.vue'
@@ -24,8 +25,15 @@ watch(
   { immediate: true }
 )
 
-function logout() {
-  auth.logout()
+const logoutError = ref('')
+
+async function logout() {
+  logoutError.value = ''
+  try {
+    await auth.logout()
+  } catch (e) {
+    logoutError.value = errorMessage(e)
+  }
 }
 </script>
 
@@ -35,6 +43,7 @@ function logout() {
     <nav v-if="auth.user" class="nav">
       <span class="me">{{ auth.user.nickname }} <small>#{{ auth.user.id }}</small></span>
       <NotificationBell />
+      <span v-if="logoutError" class="error">{{ logoutError }}</span>
       <button class="btn ghost" @click="logout">로그아웃</button>
     </nav>
   </header>

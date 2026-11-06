@@ -18,8 +18,9 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to) => {
+router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  await auth.restore() // 새로고침 직후 로그인 상태를 알 때까지 기다린다
   if (to.meta.auth && !auth.isAuthenticated) return { name: 'login', query: { redirect: to.fullPath } }
   if (to.meta.guest && auth.isAuthenticated) return { name: 'feed' }
 })
