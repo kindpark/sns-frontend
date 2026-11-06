@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
@@ -8,11 +8,20 @@ import { timeAgo } from '@/utils/format'
 
 const props = defineProps<{ post: Post; link?: boolean }>()
 const users = useUserStore()
+// 초기값 설정
 const likeCount = ref(props.post.likeCount)
 const commentCount = ref(props.post.commentCount)
 const liked = ref(props.post.liked)
 const busy = ref(false)
 const error = ref('')
+
+watch(()=> props.post, (newPost) =>{
+  if(!newPost) return
+  likeCount.value = newPost.likeCount
+  commentCount.value = newPost.commentCount
+  liked.value = newPost.liked
+},{deep: true}// 객체 내부 프로퍼티 부분까지 안전하게 감지하기 위해 deep 옵션 사용
+)
 
 async function toggleLike() {
   if (busy.value) return
@@ -21,6 +30,7 @@ async function toggleLike() {
   try {
     const { data } = await postApi.toggleLike(props.post.id)
     liked.value = data.liked
+    //props.post가 직접 변경되지 않더라도 내부 상태가 안전하게 업데이트
     likeCount.value = Math.max(0, likeCount.value + (data.liked ? 1 : -1))
   } catch (e) {
     error.value = errorMessage(e)

@@ -20,20 +20,31 @@ const postError = ref('')
 const followId = ref<number | null>(null)
 const followMsg = ref('')
 const followErr = ref('')
-
+let currentRequestId = 0;
 async function load(reset: boolean) {
-  if (loading.value) return
+  // 더 보기 요청일때만 로딩 검사
+  if (!reset && loading.value) return
   loading.value = true
   loadError.value = ''
+  //새 요청이 발생할때 고유번호 발급
+  const requestId = ++currentRequestId
   try {
     const { data } = await feedApi.list(reset ? null : nextCursor.value)
+    //비동기 작업 끝나고, 이 요청이 최신 요청인지 검증하고 그렇지 않으면 버림
+    if(requestId !== currentRequestId){
+      return
+    }
     await users.ensure(data.posts.map((p) => p.userId)) // 닉네임을 먼저 받아 두면 깜빡임이 없다
     posts.value = reset ? data.posts : [...posts.value, ...data.posts]
     nextCursor.value = data.nextCursor
   } catch (e) {
-    loadError.value = errorMessage(e)
+    if(requestId !== currentRequestId){
+      loadError.value = errorMessage(e)
+    }
   } finally {
-    loading.value = false
+    if (requestId !== currentRequestId){
+      loading.value = false
+    }
   }
 }
 

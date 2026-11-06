@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, watch, ref } from 'vue'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { CommentItem, Post } from '@/api/types'
@@ -36,7 +36,15 @@ async function loadComments() {
   }
 }
 
-onMounted(async () => {
+const load = async (newId: number) => {
+    // 새로운 글을 불러오기 전, 이전 데이터가 남아 섞이지 않도록 초기화
+  post.value = null
+  comments.value = []
+  nextCursor.value = null
+  error.value = ''
+
+  // props.id가 없을 경우 API 요청을 보내지 않도록 예외 처리
+  if (!newId) return
   try {
     const { data } = await postApi.get(props.id)
     await users.ensure([data.userId])
@@ -45,7 +53,11 @@ onMounted(async () => {
   } catch (e) {
     error.value = errorMessage(e)
   }
-})
+}
+
+watch(() => props.id, (newId) =>{
+  load(newId)
+}, {immediate: true})
 
 async function submit() {
   if (!text.value.trim()) return
@@ -55,7 +67,9 @@ async function submit() {
     const { data } = await postApi.comment(props.id, text.value.trim())
     await users.ensure([data.userId])
     // 마지막 페이지까지 다 불러온 상태라면 바로 이어 붙이고, 아니면 '더 보기'로 이어서 보게 둔다
-    if (nextCursor.value === null) comments.value.push(data)
+    if (nextCursor.value === null) {
+      comments.value.push(data)
+    }
     card.value?.bumpComment()
     text.value = ''
   } catch (e) {
