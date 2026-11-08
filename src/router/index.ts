@@ -14,6 +14,20 @@ const router = createRouter({
     },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
     { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue'), meta: { guest: true } },
+    { path: '/find-id', name: 'find-id', component: () => import('@/views/FindIdView.vue'), meta: { guest: true } },
+    {
+      path: '/password-reset',
+      name: 'password-reset',
+      component: () => import('@/views/PasswordResetRequestView.vue'),
+      meta: { guest: true }
+    },
+    // 메일 링크로 들어오는 화면. 로그인 상태와 상관없이 열 수 있어야 해서 guest 를 붙이지 않는다.
+    // 링크 형식: /password-reset/confirm#token=<토큰>
+    {
+      path: '/password-reset/confirm',
+      name: 'password-reset-confirm',
+      component: () => import('@/views/PasswordResetConfirmView.vue')
+    },
     { path: '/:pathMatch(.*)*', redirect: '/' }
   ]
 })

@@ -38,5 +38,8 @@ async function submit() {
       <button class="btn primary" :disabled="loading">{{ loading ? '로그인 중…' : '로그인' }}</button>
     </form>
     <p class="muted">계정이 없나요? <RouterLink to="/signup">회원가입</RouterLink></p>
+    <p class="muted">
+      <RouterLink to="/find-id">아이디 찾기</RouterLink> · <RouterLink to="/password-reset">비밀번호 찾기</RouterLink>
+    </p>
   </section>
 </template>

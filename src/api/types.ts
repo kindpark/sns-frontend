@@ -40,6 +40,11 @@ export interface CurrentUser {
   nickname: string
 }
 
+/** POST /users/find-id 응답. 예: { emails: ["abc***@gmail.com"] } */
+export interface FindIdResponse {
+  emails: string[]
+}
+
 export interface PublicUser {
   id: number
   nickname: string
