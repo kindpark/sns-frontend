@@ -6,7 +6,9 @@ import type { Post } from '@/api/types'
 import { useUserStore } from '@/stores/users'
 import { timeAgo } from '@/utils/format'
 
-const props = defineProps<{ post: Post; link?: boolean }>()
+// link: 카드에서 이 글의 상세(스레드) 화면으로 이동할 수 있게 한다
+// hideParent: 스레드 화면처럼 부모 글이 이미 위에 보일 때 "원글 보기" 줄을 숨긴다
+const props = defineProps<{ post: Post; link?: boolean; hideParent?: boolean }>()
 const users = useUserStore()
 // 초기값 설정
 const likeCount = ref(props.post.likeCount)
@@ -40,7 +42,7 @@ async function toggleLike() {
 }
 
 defineExpose({
-  bumpComment: () => {
+  bumpReply: () => {
     commentCount.value += 1
   }
 })
@@ -50,8 +52,15 @@ defineExpose({
   <article class="card post">
     <header class="post-head">
       <strong :title="`사용자 #${post.userId}`">{{ users.name(post.userId) }}</strong>
-      <small>{{ timeAgo(post.createdAt) }}</small>
+      <RouterLink v-if="link" :to="{ name: 'post', params: { id: post.id } }">
+        <small>{{ timeAgo(post.createdAt) }}</small>
+      </RouterLink>
+      <small v-else>{{ timeAgo(post.createdAt) }}</small>
     </header>
+
+    <p v-if="post.parentId != null && !hideParent" class="reply-to">
+      <RouterLink :to="{ name: 'post', params: { id: post.parentId } }">↩ 답글 · 원글 보기</RouterLink>
+    </p>
 
     <p class="content">{{ post.content }}</p>
     <img v-if="post.imageUrl" :src="post.imageUrl" alt="" class="post-img" loading="lazy" referrerpolicy="no-referrer" />
@@ -60,10 +69,10 @@ defineExpose({
       <button class="btn ghost" :class="{ active: liked }" :disabled="busy" @click="toggleLike">
         {{ liked ? '❤️' : '🤍' }} {{ likeCount }}
       </button>
-      <RouterLink v-if="link" :to="{ name: 'post', params: { id: post.id } }" class="btn ghost">
+      <RouterLink v-if="link" :to="{ name: 'post', params: { id: post.id } }" class="btn ghost" title="답글">
         💬 {{ commentCount }}
       </RouterLink>
-      <span v-else class="muted">💬 {{ commentCount }}</span>
+      <span v-else class="muted" title="답글">💬 {{ commentCount }}</span>
     </footer>
     <p v-if="error" class="error">{{ error }}</p>
   </article>

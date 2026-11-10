@@ -1,5 +1,5 @@
 import { http } from './http'
-import type { CommentItem, CommentPage, CurrentUser, FeedResponse, FindIdResponse, Post, PublicUser } from './types'
+import type { CurrentUser, FeedResponse, FindIdResponse, Post, PostPage, PublicUser } from './types'
 
 export const userApi = {
   signup: (email: string, password: string, nickname: string) =>
@@ -26,10 +26,11 @@ export const postApi = {
     http.post<Post>('/posts', { content, imageUrl: imageUrl || null }),
   get: (id: number) => http.get<Post>(`/posts/${id}`),
   toggleLike: (id: number) => http.post<{ liked: boolean }>(`/posts/${id}/likes`),
-  comments: (id: number, cursor: number | null, size = 20) =>
-    http.get<CommentPage>(`/posts/${id}/comments`, { params: { cursor: cursor ?? undefined, size } }),
-  comment: (id: number, content: string) =>
-    http.post<CommentItem>(`/posts/${id}/comments`, { content })
+  /** 이 글에 직접 달린 답글 목록 (오래된 순, 커서 페이징) */
+  replies: (id: number, cursor: number | null, size = 20) =>
+    http.get<PostPage>(`/posts/${id}/replies`, { params: { cursor: cursor ?? undefined, size } }),
+  /** 답글 작성. 응답은 새로 만들어진 게시글(parentId = id) */
+  reply: (id: number, content: string) => http.post<Post>(`/posts/${id}/replies`, { content })
 }
 
 export const feedApi = {

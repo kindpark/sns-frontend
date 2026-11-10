@@ -4,9 +4,14 @@ export interface ApiErrorBody {
   status: number
 }
 
+/**
+ * 게시글. X 처럼 답글도 게시글이다: parentId 가 null 이면 원글, 값이 있으면 그 글에 단 답글.
+ * commentCount 는 이 글에 직접 달린 답글 수다.
+ */
 export interface Post {
   id: number
   userId: number
+  parentId: number | null
   content: string
   imageUrl: string | null
   likeCount: number
@@ -15,23 +20,13 @@ export interface Post {
   createdAt: string
 }
 
-export interface FeedResponse {
+/** 커서 페이지. 피드와 답글 목록이 같은 형태를 쓴다. */
+export interface PostPage {
   posts: Post[]
   nextCursor: number | null
 }
 
-export interface CommentItem {
-  id: number
-  postId: number
-  userId: number
-  content: string
-  createdAt: string
-}
-
-export interface CommentPage {
-  comments: CommentItem[]
-  nextCursor: number | null
-}
+export type FeedResponse = PostPage
 
 /** GET /users/me 응답 (로그인한 본인 정보) */
 export interface CurrentUser {
@@ -54,7 +49,7 @@ export interface PublicUser {
 
 export interface AppNotification {
   id: string
-  type: 'follow.created' | 'comment.created' | 'like.created' | string
+  type: 'follow.created' | 'reply.created' | 'like.created' | string
   message: string
   actorId: number
   actorNickname: string | null

@@ -81,8 +81,13 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 .content { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-img { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 8px; }
 .post-foot { display: flex; gap: 4px; align-items: center; }
-.comment { padding: 8px 0; border-top: 1px solid var(--border); }
-.comment:first-of-type { border-top: 0; }
+/* 스레드: 부모 글은 왼쪽 선으로 이어 보이게, 보던 글은 강조 */
+.reply-to { margin: 0 0 6px; font-size: 13px; }
+.thread, .replies { display: flex; flex-direction: column; gap: 8px; }
+.replies h3 { margin: 4px 0 0; }
+.thread-parent { border-left: 3px solid var(--border); }
+.thread-main { scroll-margin-top: 64px; }
+.thread-main .card { border-color: var(--primary); }
 
 .bell { position: relative; }
 .bell-btn { position: relative; }
