@@ -12,6 +12,13 @@ const router = createRouter({
       props: (route) => ({ id: Number(route.params.id) }),
       meta: { auth: true }
     },
+    {
+      path: '/users/:id(\\d+)',
+      name: 'profile',
+      component: () => import('@/views/ProfileView.vue'),
+      props: (route) => ({ id: Number(route.params.id) }),
+      meta: { auth: true }
+    },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
     { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue'), meta: { guest: true } },
     { path: '/find-id', name: 'find-id', component: () => import('@/views/FindIdView.vue'), meta: { guest: true } },

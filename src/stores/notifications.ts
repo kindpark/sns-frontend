@@ -10,7 +10,7 @@ const MAX_ITEMS = 50
 
 /**
  * SSE 구독. 인증은 쿠키로 처리한다.
- * 끊기면 라이브러리가 자동 재연결하고, 401 은 재시도하지 않는다. (응답 상태 코드를 봐야 해서 fetch 기반 구현을 사용한다)
+ * 끊기면 라이브러리가 자동 재연결하고, 401·404 등 4xx 는 재시도하지 않는다. (응답 상태 코드를 봐야 해서 fetch 기반 구현을 사용한다)
  */
 export const useNotificationStore = defineStore('notifications', () => {
   const items = ref<AppNotification[]>([])
@@ -47,7 +47,11 @@ export const useNotificationStore = defineStore('notifications', () => {
           auth.clear()
           throw new FatalError('unauthorized')
         }
-        throw new Error(`SSE open failed: ${res.status}`) // 재시도
+        // 404 등 4xx: 알림 서비스가 아직 없거나 요청이 잘못됨 → 다시 보내도 같으므로 중단 (429 만 재시도)
+        if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+          throw new FatalError(`SSE unavailable: ${res.status}`)
+        }
+        throw new Error(`SSE open failed: ${res.status}`) // 5xx·네트워크 오류는 재시도
       },
       onmessage(ev) {
         if (ev.event !== 'notification' || !ev.data) return

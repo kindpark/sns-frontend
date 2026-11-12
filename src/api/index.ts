@@ -1,5 +1,15 @@
 import { http } from './http'
-import type { CurrentUser, FeedResponse, FindIdResponse, Post, PostPage, PublicUser } from './types'
+import type {
+  CurrentUser,
+  FeedResponse,
+  FindIdResponse,
+  Post,
+  PostPage,
+  Profile,
+  ProfileTab,
+  ProfileUpdate,
+  PublicUser
+} from './types'
 
 export const userApi = {
   signup: (email: string, password: string, nickname: string) =>
@@ -18,19 +28,47 @@ export const userApi = {
   /** 닉네임 일괄 조회 (최대 100개) */
   getUsers: (ids: number[]) => http.get<PublicUser[]>('/users', { params: { ids: ids.join(',') } }),
   toggleFollow: (targetUserId: number) =>
-    http.post<{ following: boolean }>(`/follows/${targetUserId}`)
+    http.post<{ following: boolean }>(`/follows/${targetUserId}`),
+  /** 프로필 헤더 (API_SPEC §8.3) */
+  profile: (id: number) => http.get<Profile>(`/users/${id}/profile`),
+  /** 내 프로필 수정. 보낸 필드만 바뀐다 */
+  updateMe: (body: ProfileUpdate) => http.patch<Profile>('/users/me', body),
+  /** 프로필 탭 목록 (최신순, 커서 페이징) */
+  posts: (id: number, tab: ProfileTab, cursor: number | null, size = 20) =>
+    http.get<PostPage>(`/users/${id}/posts`, { params: { tab, cursor: cursor ?? undefined, size } })
 }
 
 export const postApi = {
   create: (content: string, imageUrl?: string) =>
     http.post<Post>('/posts', { content, imageUrl: imageUrl || null }),
   get: (id: number) => http.get<Post>(`/posts/${id}`),
+  /** 본인 글만 삭제할 수 있다 (남의 글이면 403) */
+  remove: (id: number) => http.delete(`/posts/${id}`),
+  /** 내가 쓴 글 전체 (원글 + 답글, 페이징 없음). 프로필 탭 API 가 생기기 전의 대체 경로 */
+  mine: () => http.get<Post[]>('/posts/me'),
   toggleLike: (id: number) => http.post<{ liked: boolean }>(`/posts/${id}/likes`),
   /** 이 글에 직접 달린 답글 목록 (오래된 순, 커서 페이징) */
   replies: (id: number, cursor: number | null, size = 20) =>
     http.get<PostPage>(`/posts/${id}/replies`, { params: { cursor: cursor ?? undefined, size } }),
   /** 답글 작성. 응답은 새로 만들어진 게시글(parentId = id) */
   reply: (id: number, content: string) => http.post<Post>(`/posts/${id}/replies`, { content })
+}
+
+/**
+ * 이미지 업로드 (제안 계약, API_SPEC §6.9). multipart 의 file 필드 하나 → { url }.
+ * 받은 url 을 게시글 imageUrl 로 그대로 쓴다.
+ */
+export const imageApi = {
+  upload: (file: File, onProgress?: (percent: number) => void) => {
+    const form = new FormData()
+    form.append('file', file)
+    return http.post<{ url: string }>('/images', form, {
+      timeout: 60000,
+      onUploadProgress: (e) => {
+        if (onProgress && e.total) onProgress(Math.round((e.loaded / e.total) * 100))
+      }
+    })
+  }
 }
 
 export const feedApi = {

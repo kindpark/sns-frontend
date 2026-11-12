@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { feedApi, postApi, userApi } from '@/api'
+import { feedApi, userApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
+import PostComposer from '@/components/PostComposer.vue'
 import { useUserStore } from '@/stores/users'
 
 const users = useUserStore()
@@ -11,11 +12,6 @@ const posts = ref<Post[]>([])
 const nextCursor = ref<number | null>(null)
 const loading = ref(false)
 const loadError = ref('')
-
-const content = ref('')
-const imageUrl = ref('')
-const posting = ref(false)
-const postError = ref('')
 
 const followId = ref<number | null>(null)
 const followMsg = ref('')
@@ -48,20 +44,19 @@ async function load(reset: boolean) {
   }
 }
 
-async function submitPost() {
-  if (!content.value.trim()) return
-  posting.value = true
-  postError.value = ''
-  try {
-    await postApi.create(content.value.trim(), imageUrl.value.trim())
-    content.value = ''
-    imageUrl.value = ''
-    await load(true) // 내 피드 캐시는 서버에서 즉시 무효화됨
-  } catch (e) {
-    postError.value = errorMessage(e)
-  } finally {
-    posting.value = false
+async function onCreated(created: Post) {
+  await load(true)
+  // 백엔드가 글 작성 때 내 피드 캐시를 비우지 않으면(evict) 다시 불러온 목록에 새 글이 없을 수 있다.
+  // 그때는 방금 받은 글을 맨 위에 직접 붙인다 (X 처럼 쓰자마자 보이게)
+  if (!posts.value.some((p) => p.id === created.id)) {
+    await users.ensure([created.userId])
+    posts.value = [created, ...posts.value]
   }
+}
+
+// 서버 피드 캐시가 아직 옛 목록을 줄 수 있으므로 다시 불러오지 않고 화면에서만 뺀다
+function removePost(id: number) {
+  posts.value = posts.value.filter((p) => p.id !== id)
 }
 
 async function toggleFollow() {
@@ -84,16 +79,7 @@ onMounted(() => load(true))
 </script>
 
 <template>
-  <section class="card">
-    <form @submit.prevent="submitPost">
-      <textarea v-model="content" rows="3" maxlength="5000" placeholder="무슨 일이 일어나고 있나요?" />
-      <input v-model.trim="imageUrl" type="url" maxlength="500" placeholder="이미지 URL (선택)" />
-      <div class="row end">
-        <span v-if="postError" class="error">{{ postError }}</span>
-        <button class="btn primary" :disabled="posting || !content.trim()">{{ posting ? '게시 중…' : '게시' }}</button>
-      </div>
-    </form>
-  </section>
+  <PostComposer @created="onCreated" />
 
   <section class="card">
     <form class="row" @submit.prevent="toggleFollow">
@@ -110,7 +96,7 @@ onMounted(() => load(true))
   </div>
 
   <p v-if="loadError" class="error">{{ loadError }}</p>
-  <PostCard v-for="p in posts" :key="p.id" :post="p" link />
+  <PostCard v-for="p in posts" :key="p.id" :post="p" link @deleted="removePost" />
   <p v-if="!loading && !posts.length && !loadError" class="muted center">
     아직 글이 없어요. 첫 글을 쓰거나 다른 사용자를 팔로우해 보세요.
   </p>

@@ -45,7 +45,35 @@ export interface PublicUser {
   nickname: string
   profileImageUrl: string | null
   bio: string | null
+  /** @아이디. 백엔드에 handle 컬럼이 생기기 전에는 오지 않는다 (API_SPEC §8) */
+  handle?: string | null
 }
+
+/** GET /users/{id}/profile 응답 (API_SPEC §8.3). 카운트·가입일은 백엔드 구현 전에는 null 일 수 있다. */
+export interface Profile {
+  id: number
+  handle: string | null
+  nickname: string
+  bio: string | null
+  profileImageUrl: string | null
+  bannerImageUrl: string | null
+  createdAt: string | null
+  followerCount: number | null
+  followingCount: number | null
+  postCount: number | null
+  /** 내 프로필인지 */
+  me: boolean
+  /** 내가 이 사람을 팔로우 중인지. 모르면 null */
+  followedByMe: boolean | null
+}
+
+/** PATCH /users/me 요청. 보낸 필드만 바뀐다. */
+export type ProfileUpdate = Partial<
+  Pick<Profile, 'nickname' | 'handle' | 'bio' | 'profileImageUrl' | 'bannerImageUrl'>
+>
+
+/** 프로필 탭 (X): 게시물(원글) · 답글 · 재게시 · 미디어 */
+export type ProfileTab = 'posts' | 'replies' | 'reposts' | 'media'
 
 export interface AppNotification {
   id: string

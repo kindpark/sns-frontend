@@ -1,20 +1,21 @@
 import { reactive } from 'vue'
 import { defineStore } from 'pinia'
 import { userApi } from '@/api'
+import type { PublicUser } from '@/api/types'
 
-/** 사용자 ID -> 닉네임 캐시. 목록 화면에서 필요한 ID 를 모아 한 번에 조회한다. */
+/** 사용자 ID -> 공개 정보 캐시. 목록 화면에서 필요한 ID 를 모아 한 번에 조회한다. */
 export const useUserStore = defineStore('users', () => {
-  const names = reactive<Record<number, string>>({})
+  const byId = reactive<Record<number, PublicUser>>({})
   const pending = new Set<number>()
 
   async function ensure(ids: number[]) {
-    const missing = [...new Set(ids)].filter((id) => names[id] === undefined && !pending.has(id))
+    const missing = [...new Set(ids)].filter((id) => byId[id] === undefined && !pending.has(id))
     if (!missing.length) return
     missing.forEach((id) => pending.add(id))
     try {
       for (let i = 0; i < missing.length; i += 100) {
         const { data } = await userApi.getUsers(missing.slice(i, i + 100))
-        data.forEach((u) => (names[u.id] = u.nickname))
+        data.forEach((u) => (byId[u.id] = u))
       }
     } catch {
       /* 실패하면 '사용자 #id' 로 대체 표시 */
@@ -23,9 +24,25 @@ export const useUserStore = defineStore('users', () => {
     }
   }
 
-  function name(id: number): string {
-    return names[id] ?? `사용자 #${id}`
+  function get(id: number): PublicUser | undefined {
+    return byId[id]
   }
 
-  return { ensure, name }
+  function name(id: number): string {
+    return byId[id]?.nickname ?? `사용자 #${id}`
+  }
+
+  /** X 의 @아이디 자리. handle 이 아직 없으면 #id 로 대신한다 */
+  function handle(id: number): string {
+    const h = byId[id]?.handle
+    return h ? `@${h}` : `#${id}`
+  }
+
+  /** 프로필을 받았거나 수정했을 때 캐시를 맞춘다 (카드의 이름·사진이 바로 바뀐다) */
+  function put(u: Partial<PublicUser> & { id: number }) {
+    const prev = byId[u.id] ?? { id: u.id, nickname: `사용자 #${u.id}`, profileImageUrl: null, bio: null }
+    byId[u.id] = { ...prev, ...u }
+  }
+
+  return { ensure, get, name, handle, put }
 })

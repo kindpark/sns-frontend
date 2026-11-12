@@ -22,8 +22,23 @@ npm run dev          # http://localhost:5173
 - `src/stores/auth.ts` : 로그인/가입/로그아웃, `GET /users/me` 로 로그인 상태 복원
 - `src/stores/users.ts` : 사용자 ID → 닉네임 캐시 (`GET /users?ids=` 일괄 조회)
 - `src/stores/notifications.ts` : `fetch-event-source` 기반 SSE 구독(쿠키 인증, 자동 재연결, 401 시 중단)
-- `src/views` : 로그인, 회원가입, 타임라인(커서 페이징), 게시글 스레드(부모 글 → 현재 글 → 답글 목록/작성)
-- `src/components` : PostCard, NotificationBell
+- `src/views` : 로그인, 회원가입, 타임라인(커서 페이징), 게시글 스레드(부모 글 → 현재 글 → 답글 목록/작성), 프로필(`/users/:id`)
+- `src/components` : PostCard(X 스타일: 카드 클릭 → 스레드, 본인 글 ⋯ 메뉴로 삭제), UserAvatar, ProfileEditDialog, NotificationBell
+
+## 백엔드 포트
+
+Spring 이 8081 처럼 게이트웨이(80)가 아닌 포트에서 돌면 `frontend/.env.development.local` 에
+`VITE_PROXY_TARGET=http://localhost:8081` 을 두고 개발 서버를 다시 켭니다(이 파일은 git 에 올라가지 않음).
+
+## 프로필 (API_SPEC §8)
+
+- `GET /users/{id}/profile`, `GET /users/{id}/posts?tab=posts|replies|reposts|media`, `PATCH /users/me` 를 사용합니다.
+- 백엔드에 아직 없으면(404 `NOT_FOUND`) 화면이 안내를 띄우고 있는 API 로 대신합니다:
+  헤더는 `GET /users?ids=`, 내 프로필 탭은 `GET /posts/me` 에서 골라 보여줌. 프로필 수정은 대신할 API 가 없어 저장되지 않습니다.
+- 글쓰기 창에 이미지를 끌어다 놓거나(Ctrl+V 붙여넣기, 🖼 버튼도 가능) 넣을 수 있습니다.
+  다른 웹페이지의 이미지는 그 주소를 그대로 쓰고, 내 컴퓨터의 파일은 `POST /images`(API_SPEC §6.9)로 올린 뒤 받은 주소를 씁니다.
+  이 업로드 API 가 아직 없으면 파일은 넣을 수 없다고 안내합니다.
+- 글을 쓰면 서버 피드 캐시와 상관없이 방금 쓴 글을 타임라인 맨 위에 붙입니다. 삭제한 글은 화면에서 바로 뺍니다.
 
 ## 참고
 

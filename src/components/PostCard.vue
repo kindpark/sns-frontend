@@ -1,29 +1,58 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
+import UserAvatar from '@/components/UserAvatar.vue'
+import { useAuthStore } from '@/stores/auth'
 import { useUserStore } from '@/stores/users'
-import { timeAgo } from '@/utils/format'
+import { fullDate, timeAgo } from '@/utils/format'
 
-// link: 카드에서 이 글의 상세(스레드) 화면으로 이동할 수 있게 한다
-// hideParent: 스레드 화면처럼 부모 글이 이미 위에 보일 때 "원글 보기" 줄을 숨긴다
-const props = defineProps<{ post: Post; link?: boolean; hideParent?: boolean }>()
+/**
+ * X 스타일 게시글 카드.
+ *  - link: 카드 아무 곳이나 누르면 이 글의 스레드(부모 글 + 이 글 + 답글)로 이동
+ *  - hideParent: 스레드 화면처럼 부모 글이 이미 위에 보일 때 "원글 보기" 줄을 숨긴다
+ *  - large: 스레드에서 지금 보고 있는 글. 글자를 키우고 정확한 작성 시각을 보여준다
+ * 본인 글이면 ⋯ 메뉴에서 삭제할 수 있고, 삭제되면 deleted 이벤트로 목록에서 빼게 한다.
+ */
+const props = defineProps<{ post: Post; link?: boolean; hideParent?: boolean; large?: boolean }>()
+const emit = defineEmits<{ deleted: [id: number] }>()
+
+const router = useRouter()
+const auth = useAuthStore()
 const users = useUserStore()
-// 초기값 설정
+
 const likeCount = ref(props.post.likeCount)
 const commentCount = ref(props.post.commentCount)
 const liked = ref(props.post.liked)
 const busy = ref(false)
 const error = ref('')
 
-watch(()=> props.post, (newPost) =>{
-  if(!newPost) return
-  likeCount.value = newPost.likeCount
-  commentCount.value = newPost.commentCount
-  liked.value = newPost.liked
-},{deep: true}// 객체 내부 프로퍼티 부분까지 안전하게 감지하기 위해 deep 옵션 사용
+watch(
+  () => props.post,
+  (p) => {
+    likeCount.value = p.likeCount
+    commentCount.value = p.commentCount
+    liked.value = p.liked
+  }
 )
+
+const isMine = computed(() => auth.user?.id === props.post.userId)
+const postRoute = computed(() => ({ name: 'post', params: { id: props.post.id } }))
+const profileRoute = computed(() => ({ name: 'profile', params: { id: props.post.userId } }))
+
+// 카드 클릭 → 스레드. 안쪽의 링크·버튼을 눌렀거나 글자를 드래그해 선택한 경우는 제외한다.
+function openThread(e: MouseEvent) {
+  if (!props.link) return
+  if ((e.target as HTMLElement).closest('a, button, input, textarea')) return
+  if (window.getSelection()?.toString()) return
+  if (e.ctrlKey || e.metaKey) {
+    window.open(router.resolve(postRoute.value).href, '_blank')
+    return
+  }
+  router.push(postRoute.value)
+}
 
 async function toggleLike() {
   if (busy.value) return
@@ -32,7 +61,6 @@ async function toggleLike() {
   try {
     const { data } = await postApi.toggleLike(props.post.id)
     liked.value = data.liked
-    //props.post가 직접 변경되지 않더라도 내부 상태가 안전하게 업데이트
     likeCount.value = Math.max(0, likeCount.value + (data.liked ? 1 : -1))
   } catch (e) {
     error.value = errorMessage(e)
@@ -41,39 +69,107 @@ async function toggleLike() {
   }
 }
 
+// ⋯ 메뉴: 열려 있을 때만 바깥 클릭을 감지한다
+const menuOpen = ref(false)
+const menuEl = ref<HTMLElement | null>(null)
+function onOutside(e: MouseEvent) {
+  if (!menuEl.value?.contains(e.target as Node)) closeMenu()
+}
+function closeMenu() {
+  menuOpen.value = false
+  document.removeEventListener('click', onOutside, true)
+}
+function toggleMenu() {
+  if (menuOpen.value) return closeMenu()
+  menuOpen.value = true
+  document.addEventListener('click', onOutside, true)
+}
+onBeforeUnmount(closeMenu)
+
+const deleting = ref(false)
+async function remove() {
+  closeMenu()
+  if (!window.confirm('이 게시물을 삭제할까요? 삭제하면 되돌릴 수 없습니다.')) return
+  deleting.value = true
+  error.value = ''
+  try {
+    await postApi.remove(props.post.id)
+    emit('deleted', props.post.id)
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    deleting.value = false
+  }
+}
+
 defineExpose({
-  bumpReply: () => {
-    commentCount.value += 1
+  /** 답글을 달거나 지웠을 때 💬 숫자만 바로 맞춘다 */
+  bumpReply: (delta = 1) => {
+    commentCount.value = Math.max(0, commentCount.value + delta)
   }
 })
 </script>
 
 <template>
-  <article class="card post">
-    <header class="post-head">
-      <strong :title="`사용자 #${post.userId}`">{{ users.name(post.userId) }}</strong>
-      <RouterLink v-if="link" :to="{ name: 'post', params: { id: post.id } }">
-        <small>{{ timeAgo(post.createdAt) }}</small>
-      </RouterLink>
-      <small v-else>{{ timeAgo(post.createdAt) }}</small>
-    </header>
+  <article class="card post" :class="{ clickable: link, large, deleting }" @click="openThread">
+    <RouterLink :to="profileRoute" class="post-avatar" :aria-label="`${users.name(post.userId)} 프로필`">
+      <UserAvatar :user-id="post.userId" :size="large ? 48 : 40" />
+    </RouterLink>
 
-    <p v-if="post.parentId != null && !hideParent" class="reply-to">
-      <RouterLink :to="{ name: 'post', params: { id: post.parentId } }">↩ 답글 · 원글 보기</RouterLink>
-    </p>
+    <div class="post-body">
+      <header class="post-head">
+        <RouterLink :to="profileRoute" class="post-author">{{ users.name(post.userId) }}</RouterLink>
+        <span class="muted post-handle">{{ users.handle(post.userId) }}</span>
+        <template v-if="!large">
+          <span class="muted" aria-hidden="true">·</span>
+          <RouterLink v-if="link" :to="postRoute" class="muted" :title="fullDate(post.createdAt)">
+            {{ timeAgo(post.createdAt) }}
+          </RouterLink>
+          <span v-else class="muted" :title="fullDate(post.createdAt)">{{ timeAgo(post.createdAt) }}</span>
+        </template>
 
-    <p class="content">{{ post.content }}</p>
-    <img v-if="post.imageUrl" :src="post.imageUrl" alt="" class="post-img" loading="lazy" referrerpolicy="no-referrer" />
+        <div v-if="isMine" ref="menuEl" class="menu-wrap">
+          <button
+            class="btn ghost icon"
+            aria-label="게시물 메뉴"
+            :aria-expanded="menuOpen"
+            :disabled="deleting"
+            @click="toggleMenu"
+          >
+            ⋯
+          </button>
+          <div v-if="menuOpen" class="menu" role="menu">
+            <button class="menu-item danger" role="menuitem" @click="remove">삭제</button>
+          </div>
+        </div>
+      </header>
 
-    <footer class="post-foot">
-      <button class="btn ghost" :class="{ active: liked }" :disabled="busy" @click="toggleLike">
-        {{ liked ? '❤️' : '🤍' }} {{ likeCount }}
-      </button>
-      <RouterLink v-if="link" :to="{ name: 'post', params: { id: post.id } }" class="btn ghost" title="답글">
-        💬 {{ commentCount }}
-      </RouterLink>
-      <span v-else class="muted" title="답글">💬 {{ commentCount }}</span>
-    </footer>
-    <p v-if="error" class="error">{{ error }}</p>
+      <p v-if="post.parentId != null && !hideParent" class="reply-to">
+        <RouterLink :to="{ name: 'post', params: { id: post.parentId } }">↩ 답글 · 원글 보기</RouterLink>
+      </p>
+
+      <p class="content">{{ post.content }}</p>
+      <img v-if="post.imageUrl" :src="post.imageUrl" alt="" class="post-img" loading="lazy" referrerpolicy="no-referrer" />
+
+      <p v-if="large" class="muted post-date">{{ fullDate(post.createdAt) }}</p>
+
+      <footer class="post-foot">
+        <RouterLink v-if="link" :to="postRoute" class="btn ghost action" title="답글">
+          💬 <span>{{ commentCount }}</span>
+        </RouterLink>
+        <span v-else class="btn ghost action static" title="답글">💬 <span>{{ commentCount }}</span></span>
+        <button
+          class="btn ghost action"
+          :class="{ active: liked }"
+          :disabled="busy"
+          :aria-pressed="liked"
+          :title="liked ? '좋아요 취소' : '좋아요'"
+          @click="toggleLike"
+        >
+          {{ liked ? '❤️' : '🤍' }} <span>{{ likeCount }}</span>
+        </button>
+      </footer>
+      <p v-if="error" class="error">{{ error }}</p>
+    </div>
   </article>
 </template>

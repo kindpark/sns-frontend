@@ -46,5 +46,10 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = null
   }
 
-  return { user, isAuthenticated, restore, login, signup, logout, clear }
+  /** 프로필 수정 후 상단 바의 닉네임 등을 바로 맞춘다 */
+  function patchUser(changes: Partial<CurrentUser>) {
+    if (user.value) user.value = { ...user.value, ...changes }
+  }
+
+  return { user, isAuthenticated, restore, login, signup, logout, clear, patchUser }
 })

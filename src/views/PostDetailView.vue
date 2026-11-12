@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
@@ -18,6 +19,7 @@ const MAX_ANCESTORS = 10
 
 const props = defineProps<{ id: number }>()
 const users = useUserStore()
+const router = useRouter()
 
 const post = ref<Post | null>(null)
 const error = ref('')
@@ -122,6 +124,29 @@ async function load(id: number) {
 
 watch(() => props.id, (id) => load(id), { immediate: true })
 
+// 주소를 직접 열어 들어온 경우(이전 화면 없음)에는 타임라인으로
+function goBack() {
+  if (window.history.state?.back) router.back()
+  else router.push({ name: 'feed' })
+}
+
+// 삭제 처리 (X 와 같이)
+//  - 지금 보는 글을 지우면: 답글이었으면 부모 스레드로, 원글이었으면 타임라인으로 이동
+//  - 위쪽 부모 글을 지우면: 스레드 연결이 바뀌므로 다시 불러온다
+//  - 아래 답글을 지우면: 목록에서 빼고 💬 숫자를 1 줄인다
+function onMainDeleted() {
+  const parentId = post.value?.parentId
+  if (parentId != null) router.replace({ name: 'post', params: { id: parentId } })
+  else router.replace({ name: 'feed' })
+}
+function onAncestorDeleted() {
+  void load(props.id)
+}
+function onReplyDeleted(id: number) {
+  replies.value = replies.value.filter((r) => r.id !== id)
+  card.value?.bumpReply(-1)
+}
+
 async function submit() {
   const content = text.value.trim()
   if (!content || sending.value) return
@@ -146,7 +171,10 @@ async function submit() {
 </script>
 
 <template>
-  <RouterLink to="/" class="muted">← 타임라인</RouterLink>
+  <div class="page-head">
+    <button class="btn ghost icon" aria-label="뒤로" @click="goBack">←</button>
+    <h2>게시물</h2>
+  </div>
   <p v-if="error" class="error">{{ error }}</p>
 
   <template v-if="post">
@@ -159,11 +187,19 @@ async function submit() {
         ↑ 이전 대화 더 보기
       </RouterLink>
       <p v-else-if="parentState === 'missing'" class="card muted">삭제되었거나 볼 수 없는 게시물입니다.</p>
-      <PostCard v-for="a in ancestors" :key="a.id" :post="a" link hide-parent class="thread-parent" />
+      <PostCard
+        v-for="a in ancestors"
+        :key="a.id"
+        :post="a"
+        link
+        hide-parent
+        class="thread-parent"
+        @deleted="onAncestorDeleted"
+      />
     </section>
 
     <div ref="mainEl" class="thread-main">
-      <PostCard ref="card" :post="post" hide-parent />
+      <PostCard ref="card" :post="post" hide-parent large @deleted="onMainDeleted" />
     </div>
 
     <section class="card">
@@ -184,7 +220,7 @@ async function submit() {
     <section class="replies">
       <h3>답글</h3>
       <p v-if="!replies.length && !loadingReplies && !repliesError" class="muted">아직 답글이 없습니다.</p>
-      <PostCard v-for="r in replies" :key="r.id" :post="r" link hide-parent />
+      <PostCard v-for="r in replies" :key="r.id" :post="r" link hide-parent @deleted="onReplyDeleted" />
       <p v-if="repliesError" class="error">{{ repliesError }}</p>
       <div class="center">
         <button v-if="nextCursor" class="btn" :disabled="loadingReplies" @click="loadReplies">

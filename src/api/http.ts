@@ -18,6 +18,19 @@ http.interceptors.response.use(
   }
 )
 
+/**
+ * 백엔드에 아직 없는 API 인지. 없는 경로는 Spring 이 404 NOT_FOUND 로 답한다.
+ * 같은 404 라도 USER_NOT_FOUND 처럼 도메인 코드가 오면 "API 는 있는데 대상이 없음"이라 구분한다.
+ */
+export function isMissingApi(e: unknown): boolean {
+  if (!axios.isAxiosError<ApiErrorBody>(e)) return false
+  const status = e.response?.status
+  if (status === 405) return true
+  if (status !== 404) return false
+  const code = e.response?.data?.code
+  return !code || code === 'NOT_FOUND'
+}
+
 /** 서버의 공통 에러 포맷(code, message, status)에서 사용자에게 보여줄 메시지를 꺼낸다. */
 export function errorMessage(e: unknown): string {
   if (axios.isAxiosError<ApiErrorBody>(e)) {

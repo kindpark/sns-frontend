@@ -4,6 +4,19 @@ export function parseServerDate(value: string): Date {
   return new Date(hasZone ? value : value + 'Z')
 }
 
+/** 상세 화면용: "오후 3:04 · 2026. 11. 12." */
+export function fullDate(value: string): string {
+  const d = parseServerDate(value)
+  const time = d.toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' })
+  return `${time} · ${d.toLocaleDateString('ko-KR')}`
+}
+
+/** 프로필용: "2026년 11월 가입" */
+export function joinedText(value: string): string {
+  const d = parseServerDate(value)
+  return `${d.getFullYear()}년 ${d.getMonth() + 1}월 가입`
+}
+
 export function timeAgo(value: string): string {
   const diff = Math.floor((Date.now() - parseServerDate(value).getTime()) / 1000)
   if (diff < 10) return '방금 전'
