@@ -34,7 +34,7 @@ Spring 이 8081 처럼 게이트웨이(80)가 아닌 포트에서 돌면 `fronte
 
 - `GET /users/{id}/profile`, `GET /users/{id}/posts?tab=posts|replies|reposts|media`, `PATCH /users/me` 를 사용합니다.
 - 백엔드에 아직 없으면(404 `NOT_FOUND`) 화면이 안내를 띄우고 있는 API 로 대신합니다:
-  헤더는 `GET /users?ids=`, 내 프로필 탭은 `GET /posts/me` 에서 골라 보여줌. 프로필 수정은 대신할 API 가 없어 저장되지 않습니다.
+  헤더는 `GET /users?ids=`, 내 프로필 탭은 `GET /posts/me`, 다른 사람 프로필 탭은 `GET /posts/all` 에서 그 사람 글만 골라 보여줌. 프로필 수정은 대신할 API 가 없어 저장되지 않습니다.
 - 글쓰기 창에 이미지를 끌어다 놓거나(Ctrl+V 붙여넣기, 🖼 버튼도 가능) 넣을 수 있습니다.
   다른 웹페이지의 이미지는 그 주소를 그대로 쓰고, 내 컴퓨터의 파일은 `POST /images`(API_SPEC §6.9)로 올린 뒤 받은 주소를 씁니다.
   이 업로드 API 가 아직 없으면 파일은 넣을 수 없다고 안내합니다.

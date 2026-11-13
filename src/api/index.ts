@@ -46,6 +46,8 @@ export const postApi = {
   remove: (id: number) => http.delete(`/posts/${id}`),
   /** 내가 쓴 글 전체 (원글 + 답글, 페이징 없음). 프로필 탭 API 가 생기기 전의 대체 경로 */
   mine: () => http.get<Post[]>('/posts/me'),
+  /** 모든 사용자의 글 전체 (페이징 없음). 다른 사람 프로필 탭의 대체 경로 */
+  all: () => http.get<Post[]>('/posts/all'),
   toggleLike: (id: number) => http.post<{ liked: boolean }>(`/posts/${id}/likes`),
   /** 이 글에 직접 달린 답글 목록 (오래된 순, 커서 페이징) */
   replies: (id: number, cursor: number | null, size = 20) =>

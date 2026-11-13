@@ -17,7 +17,7 @@ import { joinedText } from '@/utils/format'
  *  탭: 게시물(원글) · 답글 · 재게시 · 미디어
  * 백엔드에 프로필 API 가 아직 없으면(404) 있는 API 로 대신 보여주고, 무엇이 빠졌는지 안내한다.
  *  - 헤더: GET /users?ids= 의 기본 정보 (카운트·가입일 없음)
- *  - 탭: 본인이면 GET /posts/me 에서 골라 보여줌, 남이면 안내만
+ *  - 탭: 본인이면 GET /posts/me, 남이면 GET /posts/all 에서 그 사람 글만 골라 보여줌
  */
 const props = defineProps<{ id: number }>()
 
@@ -133,9 +133,9 @@ const posts = ref<Post[]>([])
 const nextCursor = ref<number | null>(null)
 const loading = ref(false)
 const listError = ref('')
-// 'mine': 탭 API 가 없어 GET /posts/me 로 대신함, 'missing': 대신할 API 도 없음
-const listFallback = ref<'none' | 'mine' | 'missing'>('none')
-let mineCache: Post[] | null = null
+// 탭 API 가 없을 때 대신한 경로. 'mine': GET /posts/me, 'all': GET /posts/all 에서 이 사람 글만
+const listFallback = ref<'none' | 'mine' | 'all'>('none')
+let sourceCache: Post[] | null = null // 이 사람의 글 전체 (대체 경로로 받은 것)
 let listSeq = 0
 
 function pickMine(all: Post[], t: ProfileTab): Post[] {
@@ -175,16 +175,19 @@ async function loadPosts(reset: boolean) {
       listError.value = errorMessage(e)
       return
     }
-    if (!isMe.value) {
-      listFallback.value = 'missing'
-      return
-    }
     try {
-      mineCache ??= (await postApi.mine()).data
+      // 본인: GET /posts/me, 남: GET /posts/all 에서 그 사람 글만 고른다
+      if (!sourceCache) {
+        const source = isMe.value ? (await postApi.mine()).data : (await postApi.all()).data
+        sourceCache = source.filter((p) => p.userId === id)
+      }
       if (seq !== listSeq) return
-      posts.value = pickMine(mineCache, t)
+      const picked = pickMine(sourceCache, t)
+      await users.ensure(picked.map((p) => p.userId))
+      if (seq !== listSeq) return
+      posts.value = picked
       nextCursor.value = null
-      listFallback.value = 'mine'
+      listFallback.value = isMe.value ? 'mine' : 'all'
     } catch (e2) {
       if (seq === listSeq) listError.value = errorMessage(e2)
     }
@@ -196,7 +199,7 @@ async function loadPosts(reset: boolean) {
 function onDeleted(id: number) {
   const removed = posts.value.find((p) => p.id === id)
   posts.value = posts.value.filter((p) => p.id !== id)
-  if (mineCache) mineCache = mineCache.filter((p) => p.id !== id)
+  if (sourceCache) sourceCache = sourceCache.filter((p) => p.id !== id)
   if (removed && removed.parentId == null && profile.value?.postCount != null) {
     profile.value.postCount = Math.max(0, profile.value.postCount - 1)
   }
@@ -205,7 +208,7 @@ function onDeleted(id: number) {
 watch(
   () => props.id,
   (id) => {
-    mineCache = null
+    sourceCache = null
     void loadProfile(id)
     void loadPosts(true)
   },
@@ -288,13 +291,13 @@ function goBack() {
   <p v-if="listFallback === 'mine'" class="notice">
     탭 API(<code>GET /users/{id}/posts</code>)가 아직 없어 내 글 전체(<code>GET /posts/me</code>)에서 골라 보여줍니다.
   </p>
-  <p v-else-if="listFallback === 'missing'" class="notice">
-    다른 사람의 글 목록 API(<code>GET /users/{id}/posts</code>)가 아직 백엔드에 없습니다.
+  <p v-else-if="listFallback === 'all'" class="notice">
+    탭 API(<code>GET /users/{id}/posts</code>)가 아직 없어 전체 글(<code>GET /posts/all</code>)에서 이 사람 글만 골라 보여줍니다.
   </p>
   <p v-if="listError" class="error">{{ listError }}</p>
 
   <PostCard v-for="p in posts" :key="p.id" :post="p" link @deleted="onDeleted" />
-  <p v-if="!loading && !posts.length && !listError && listFallback !== 'missing'" class="muted center">
+  <p v-if="!loading && !posts.length && !listError" class="muted center">
     {{ tabInfo.empty }}
   </p>
 
