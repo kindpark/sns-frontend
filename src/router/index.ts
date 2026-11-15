@@ -19,6 +19,20 @@ const router = createRouter({
       props: (route) => ({ id: Number(route.params.id) }),
       meta: { auth: true }
     },
+    {
+      path: '/users/:id(\\d+)/followers',
+      name: 'followers',
+      component: () => import('@/views/FollowListView.vue'),
+      props: (route) => ({ id: Number(route.params.id), kind: 'followers' }),
+      meta: { auth: true }
+    },
+    {
+      path: '/users/:id(\\d+)/followings',
+      name: 'followings',
+      component: () => import('@/views/FollowListView.vue'),
+      props: (route) => ({ id: Number(route.params.id), kind: 'followings' }),
+      meta: { auth: true }
+    },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
     { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue'), meta: { guest: true } },
     { path: '/find-id', name: 'find-id', component: () => import('@/views/FindIdView.vue'), meta: { guest: true } },

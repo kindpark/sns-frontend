@@ -262,9 +262,15 @@ function goBack() {
     <p class="muted profile-handle">{{ profile.handle ? `@${profile.handle}` : `#${profile.id}` }}</p>
     <p v-if="profile.bio" class="profile-bio">{{ profile.bio }}</p>
     <p v-if="profile.createdAt" class="muted">📅 {{ joinedText(profile.createdAt) }}</p>
-    <p v-if="profile.followingCount != null || profile.followerCount != null" class="profile-counts">
-      <span v-if="profile.followingCount != null"><strong>{{ profile.followingCount }}</strong> 팔로잉</span>
-      <span v-if="profile.followerCount != null"><strong>{{ profile.followerCount }}</strong> 팔로워</span>
+    <!-- 팔로워 목록은 공개, 팔로잉 목록은 본인만 볼 수 있다 (API_SPEC §8.1). 숫자를 모르면 이름만 보여준다 -->
+    <p class="profile-counts">
+      <RouterLink v-if="isMe" :to="{ name: 'followings', params: { id } }">
+        <strong v-if="profile.followingCount != null">{{ profile.followingCount }}</strong> 팔로잉
+      </RouterLink>
+      <span v-else-if="profile.followingCount != null"><strong>{{ profile.followingCount }}</strong> 팔로잉</span>
+      <RouterLink :to="{ name: 'followers', params: { id } }">
+        <strong v-if="profile.followerCount != null">{{ profile.followerCount }}</strong> 팔로워
+      </RouterLink>
     </p>
     <p v-if="followMsg" class="ok">{{ followMsg }}</p>
     <p v-if="followErr" class="error">{{ followErr }}</p>

@@ -3,6 +3,7 @@ import type {
   CurrentUser,
   FeedResponse,
   FindIdResponse,
+  FollowPage,
   Post,
   PostPage,
   Profile,
@@ -35,7 +36,13 @@ export const userApi = {
   updateMe: (body: ProfileUpdate) => http.patch<Profile>('/users/me', body),
   /** 프로필 탭 목록 (최신순, 커서 페이징) */
   posts: (id: number, tab: ProfileTab, cursor: number | null, size = 20) =>
-    http.get<PostPage>(`/users/${id}/posts`, { params: { tab, cursor: cursor ?? undefined, size } })
+    http.get<PostPage>(`/users/${id}/posts`, { params: { tab, cursor: cursor ?? undefined, size } }),
+  /** 이 사람을 팔로우한 사람들 (공개, 최근 팔로우 순) */
+  followers: (id: number, cursor: number | null, size = 20) =>
+    http.get<FollowPage>(`/users/${id}/followers`, { params: { cursor: cursor ?? undefined, size } }),
+  /** 내가 팔로우한 사람들 (본인만, API_SPEC §8.3) */
+  myFollowings: (cursor: number | null, size = 20) =>
+    http.get<FollowPage>('/users/me/followings', { params: { cursor: cursor ?? undefined, size } })
 }
 
 export const postApi = {

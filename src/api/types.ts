@@ -72,6 +72,23 @@ export type ProfileUpdate = Partial<
   Pick<Profile, 'nickname' | 'handle' | 'bio' | 'profileImageUrl' | 'bannerImageUrl'>
 >
 
+/** 팔로워·팔로잉 목록의 한 줄 */
+export interface FollowUser {
+  id: number
+  handle: string | null
+  nickname: string
+  bio: string | null
+  profileImageUrl: string | null
+  /** 내가 이 사람을 팔로우 중인지 (버튼 상태). 내 자신이면 null */
+  followedByMe: boolean | null
+}
+
+/** GET /users/{id}/followers, GET /users/me/followings 응답. nextCursor 는 follows 행 id */
+export interface FollowPage {
+  users: FollowUser[]
+  nextCursor: number | null
+}
+
 /** 프로필 탭 (X): 게시물(원글) · 답글 · 재게시 · 미디어 */
 export type ProfileTab = 'posts' | 'replies' | 'reposts' | 'media'
 

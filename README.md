@@ -38,6 +38,9 @@ Spring 이 8081 처럼 게이트웨이(80)가 아닌 포트에서 돌면 `fronte
 - 글쓰기 창에 이미지를 끌어다 놓거나(Ctrl+V 붙여넣기, 🖼 버튼도 가능) 넣을 수 있습니다.
   다른 웹페이지의 이미지는 그 주소를 그대로 쓰고, 내 컴퓨터의 파일은 `POST /images`(API_SPEC §6.9)로 올린 뒤 받은 주소를 씁니다.
   이 업로드 API 가 아직 없으면 파일은 넣을 수 없다고 안내합니다.
+- 프로필의 "팔로워"를 누르면 `/users/:id/followers`, 내 프로필의 "팔로잉"을 누르면 `/users/:id/followings` 목록이 열립니다.
+  `GET /users/{id}/followers`(공개), `GET /users/me/followings`(본인만) → `{ users: [{id, handle, nickname, bio, profileImageUrl, followedByMe}], nextCursor }`.
+  남의 팔로잉 주소로 들어오면 "본인만 볼 수 있다"는 안내만 보여 주고, API 가 없으면(404) 그 사실을 안내합니다.
 - 글을 쓰면 서버 피드 캐시와 상관없이 방금 쓴 글을 타임라인 맨 위에 붙입니다. 삭제한 글은 화면에서 바로 뺍니다.
 
 ## 참고
