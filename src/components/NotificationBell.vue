@@ -3,6 +3,7 @@ import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notifications'
 import { timeAgo } from '@/utils/format'
+import UserAvatar from '@/components/UserAvatar.vue'
 import type { AppNotification } from '@/api/types'
 
 const store = useNotificationStore()
@@ -17,7 +18,7 @@ function toggle() {
 
 function go(n: AppNotification) {
   open.value = false
-  if (n.postId) router.push({ name: 'post', params: { id: n.postId } })
+  router.push(store.targetOf(n))
 }
 
 function onDocClick(e: MouseEvent) {
@@ -33,14 +34,25 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
     <button class="btn ghost bell-btn" :aria-label="`알림 ${store.unreadCount}개`" @click="toggle">
       🔔
       <span v-if="store.unreadCount" class="badge">{{ store.unreadCount > 9 ? '9+' : store.unreadCount }}</span>
-      <span class="dot" :class="{ on: store.connected }" :title="store.connected ? '실시간 연결됨' : '연결 중…'" />
+      <span
+        class="dot"
+        :class="{ on: store.connected }"
+        :title="store.connected ? '실시간 연결됨' : store.available ? '연결 중…' : '알림 서비스에 연결할 수 없습니다'"
+      />
     </button>
 
     <div v-if="open" class="dropdown">
-      <p v-if="!store.items.length" class="empty">새 알림이 없습니다.</p>
-      <button v-for="n in store.items" :key="n.id" class="notif" @click="go(n)">
-        <span>{{ n.message }}</span>
-        <small>{{ timeAgo(n.createdAt) }}</small>
+      <p v-if="!store.available && !store.items.length" class="empty">알림 서비스에 연결할 수 없습니다.</p>
+      <p v-else-if="!store.items.length" class="empty">새 알림이 없습니다.</p>
+      <button v-for="n in store.items" :key="n.id" class="notif" :class="{ unread: !n.read }" @click="go(n)">
+        <UserAvatar :user-id="n.actorId" :size="32" />
+        <span class="notif-text">
+          <span>{{ store.messageOf(n) }}</span>
+          <small>{{ timeAgo(n.createdAt) }}</small>
+        </span>
+      </button>
+      <button v-if="store.nextCursor" class="notif more" :disabled="store.loadingMore" @click.stop="store.loadMore()">
+        {{ store.loadingMore ? '불러오는 중…' : '이전 알림 더 보기' }}
       </button>
     </div>
   </div>

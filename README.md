@@ -21,7 +21,9 @@ npm run dev          # http://localhost:5173
 - `src/api` : axios 인스턴스(401 시 로그인 상태 초기화), 도메인 API, 타입
 - `src/stores/auth.ts` : 로그인/가입/로그아웃, `GET /users/me` 로 로그인 상태 복원
 - `src/stores/users.ts` : 사용자 ID → 닉네임 캐시 (`GET /users?ids=` 일괄 조회)
-- `src/stores/notifications.ts` : `fetch-event-source` 기반 SSE 구독(쿠키 인증, 자동 재연결, 401 시 중단)
+- `src/stores/notifications.ts` : 알림 (API_SPEC §13). 접속·재접속 때 `GET /notifications` 와 `unread-count` 로 지난 알림을 채우고,
+  `fetch-event-source` 기반 SSE(쿠키 인증, 자동 재연결, 401 시 중단)로 새 알림을 받는다. 문구는 `type` + 보낸 사람의 현재 닉네임으로 프론트가 만든다.
+  알림 창을 열면 `POST /notifications/read-all` 로 모두 읽음 처리한다.
 - `src/views` : 로그인, 회원가입, 타임라인(커서 페이징), 게시글 스레드(부모 글 → 현재 글 → 답글 목록/작성), 프로필(`/users/:id`)
 - `src/components` : PostCard(X 스타일: 카드 클릭 → 스레드, 본인 글 ⋯ 메뉴로 삭제), UserAvatar, ProfileEditDialog, NotificationBell
 
@@ -29,6 +31,8 @@ npm run dev          # http://localhost:5173
 
 Spring 이 8081 처럼 게이트웨이(80)가 아닌 포트에서 돌면 `frontend/.env.development.local` 에
 `VITE_PROXY_TARGET=http://localhost:8081` 을 두고 개발 서버를 다시 켭니다(이 파일은 git 에 올라가지 않음).
+알림 서비스(.NET)도 직접 띄웠다면 같은 파일에 `VITE_NOTIFICATION_TARGET=http://localhost:8084` 를 추가합니다.
+`/api/v1/notifications` 만 그쪽으로 가고 나머지 `/api` 는 Spring 으로 갑니다 (게이트웨이의 nginx 규칙과 같음).
 
 ## 프로필 (API_SPEC §8)
 

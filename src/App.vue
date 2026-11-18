@@ -71,6 +71,6 @@ async function logout() {
   </main>
 
   <Transition name="fade">
-    <div v-if="notifications.toast" class="toast" role="status">{{ notifications.toast.message }}</div>
+    <div v-if="notifications.toast" class="toast" role="status">{{ notifications.messageOf(notifications.toast) }}</div>
   </Transition>
 </template>

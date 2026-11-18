@@ -1,29 +1,101 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
+import { notificationApi } from '@/api'
 import { useAuthStore } from './auth'
+import { useUserStore } from './users'
 import type { AppNotification } from '@/api/types'
 
 class FatalError extends Error {}
 
-const MAX_ITEMS = 50
+const MAX_ITEMS = 200
 
 /**
- * SSE 구독. 인증은 쿠키로 처리한다.
- * 끊기면 라이브러리가 자동 재연결하고, 401·404 등 4xx 는 재시도하지 않는다. (응답 상태 코드를 봐야 해서 fetch 기반 구현을 사용한다)
+ * 알림 (API_SPEC §13).
+ *  - 접속하면 지난 알림을 목록 API 로 먼저 불러오고, 그다음 SSE 로 새 알림을 실시간으로 받는다
+ *    (SSE 는 연결이 끊긴 동안 온 알림을 다시 보내 주지 않으므로, 다시 연결될 때마다 목록을 새로 받는다)
+ *  - 문구는 서버가 주지 않는다. type 과 보낸 사람의 현재 닉네임으로 여기서 만든다
+ *  - 인증은 쿠키. 401 이면 로그아웃, 404 등 4xx 는 알림 서비스가 없다고 보고 재시도하지 않는다 (429 만 재시도)
  */
 export const useNotificationStore = defineStore('notifications', () => {
+  const users = useUserStore()
   const items = ref<AppNotification[]>([])
+  const nextCursor = ref<number | null>(null)
+  const serverUnread = ref(0)
   const connected = ref(false)
+  const available = ref(true) // 알림 서비스가 있는지 (목록 API 가 404 면 false)
   const toast = ref<AppNotification | null>(null)
+  const loadingMore = ref(false)
   let controller: AbortController | null = null
   let toastTimer: number | undefined
 
-  const unreadCount = computed(() => items.value.filter((n) => !n.read).length)
+  const unreadCount = computed(() => serverUnread.value)
 
-  function push(n: AppNotification) {
+  function messageOf(n: AppNotification) {
+    const who = users.name(n.actorId)
+    switch (n.type) {
+      case 'follow.created':
+        return `${who}님이 회원님을 팔로우했습니다.`
+      case 'reply.created':
+        return `${who}님이 회원님의 글에 답글을 남겼습니다.`
+      case 'like.created':
+        return `${who}님이 회원님의 글을 마음에 들어 합니다.`
+      case 'repost.created':
+        return `${who}님이 회원님의 글을 재게시했습니다.`
+      default:
+        return `${who}님의 새 활동이 있습니다.`
+    }
+  }
+
+  /** 알림을 누르면 갈 곳: 글이 있으면 그 글, 팔로우면 보낸 사람 프로필 */
+  function targetOf(n: AppNotification) {
+    return n.postId != null
+      ? { name: 'post', params: { id: n.postId } }
+      : { name: 'profile', params: { id: n.actorId } }
+  }
+
+  function merge(list: AppNotification[]) {
+    const seen = new Set(items.value.map((x) => x.id))
+    const added = list.filter((x) => !seen.has(x.id))
+    items.value = [...items.value, ...added].sort((a, b) => b.id - a.id).slice(0, MAX_ITEMS)
+  }
+
+  /** 첫 페이지 + 안 읽은 개수를 서버에서 다시 받는다 (접속·재접속 때) */
+  async function refresh() {
+    try {
+      const [{ data: page }, { data: count }] = await Promise.all([
+        notificationApi.list(null),
+        notificationApi.unreadCount()
+      ])
+      available.value = true
+      await users.ensure(page.notifications.map((n) => n.actorId))
+      items.value = []
+      merge(page.notifications)
+      nextCursor.value = page.nextCursor
+      serverUnread.value = count.count
+    } catch {
+      // 404(서비스 없음) 등은 SSE 쪽에서 판단한다. 목록을 못 받아도 실시간 알림은 받을 수 있다
+    }
+  }
+
+  async function loadMore() {
+    if (loadingMore.value || nextCursor.value == null) return
+    loadingMore.value = true
+    try {
+      const { data } = await notificationApi.list(nextCursor.value)
+      await users.ensure(data.notifications.map((n) => n.actorId))
+      merge(data.notifications)
+      nextCursor.value = data.nextCursor
+    } finally {
+      loadingMore.value = false
+    }
+  }
+
+  async function push(n: AppNotification) {
     if (items.value.some((x) => x.id === n.id)) return
-    items.value = [{ ...n, read: false }, ...items.value].slice(0, MAX_ITEMS)
+    await users.ensure([n.actorId]) // 닉네임을 먼저 받아 두어야 토스트 문구가 바로 맞다
+    merge([n])
+    if (!n.read) serverUnread.value += 1
     toast.value = n
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => (toast.value = null), 4000)
@@ -41,14 +113,16 @@ export const useNotificationStore = defineStore('notifications', () => {
       async onopen(res) {
         if (res.ok) {
           connected.value = true
+          available.value = true
+          void refresh() // 끊긴 사이에 온 알림을 채운다
           return
         }
         if (res.status === 401) {
           auth.clear()
           throw new FatalError('unauthorized')
         }
-        // 404 등 4xx: 알림 서비스가 아직 없거나 요청이 잘못됨 → 다시 보내도 같으므로 중단 (429 만 재시도)
         if (res.status >= 400 && res.status < 500 && res.status !== 429) {
+          available.value = false
           throw new FatalError(`SSE unavailable: ${res.status}`)
         }
         throw new Error(`SSE open failed: ${res.status}`) // 5xx·네트워크 오류는 재시도
@@ -56,7 +130,7 @@ export const useNotificationStore = defineStore('notifications', () => {
       onmessage(ev) {
         if (ev.event !== 'notification' || !ev.data) return
         try {
-          push(JSON.parse(ev.data) as AppNotification)
+          void push(JSON.parse(ev.data) as AppNotification)
         } catch {
           /* 잘못된 페이로드는 무시 */
         }
@@ -80,12 +154,34 @@ export const useNotificationStore = defineStore('notifications', () => {
     controller = null
     connected.value = false
     items.value = []
+    nextCursor.value = null
+    serverUnread.value = 0
     toast.value = null
   }
 
+  /** 알림 창을 열면 모두 읽음 (X 와 같음). 화면은 바로 바꾸고 서버에는 저장만 요청한다 */
   function markAllRead() {
+    if (!serverUnread.value && items.value.every((n) => n.read)) return
     items.value = items.value.map((n) => ({ ...n, read: true }))
+    serverUnread.value = 0
+    notificationApi.readAll().catch(() => {
+      /* 저장에 실패해도 다음 접속 때 서버 값으로 다시 맞춰진다 */
+    })
   }
 
-  return { items, connected, toast, unreadCount, start, stop, markAllRead }
+  return {
+    items,
+    nextCursor,
+    loadingMore,
+    connected,
+    available,
+    toast,
+    unreadCount,
+    messageOf,
+    targetOf,
+    start,
+    stop,
+    loadMore,
+    markAllRead
+  }
 })

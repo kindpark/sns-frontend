@@ -92,13 +92,21 @@ export interface FollowPage {
 /** 프로필 탭 (X): 게시물(원글) · 답글 · 재게시 · 미디어 */
 export type ProfileTab = 'posts' | 'replies' | 'reposts' | 'media'
 
+/**
+ * 알림 한 개 (API_SPEC §13.2). 목록 API 와 SSE 가 같은 모양.
+ * 문구는 서버가 주지 않는다. 프론트가 type 과 actorId 의 현재 닉네임으로 만든다.
+ */
 export interface AppNotification {
-  id: string
-  type: 'follow.created' | 'reply.created' | 'like.created' | string
-  message: string
+  id: number
+  type: 'follow.created' | 'reply.created' | 'like.created' | 'repost.created' | string
   actorId: number
-  actorNickname: string | null
   postId: number | null
   createdAt: string
-  read?: boolean
+  read: boolean
+}
+
+/** GET /notifications 응답 (최신순, 커서 = 알림 id) */
+export interface NotificationPage {
+  notifications: AppNotification[]
+  nextCursor: number | null
 }

@@ -4,6 +4,7 @@ import type {
   FeedResponse,
   FindIdResponse,
   FollowPage,
+  NotificationPage,
   Post,
   PostPage,
   Profile,
@@ -78,6 +79,15 @@ export const imageApi = {
       }
     })
   }
+}
+
+/** 알림 서비스 (.NET, API_SPEC §13). 실시간 수신(SSE)은 stores/notifications.ts 가 직접 연결한다 */
+export const notificationApi = {
+  list: (cursor: number | null, size = 20) =>
+    http.get<NotificationPage>('/notifications', { params: { cursor: cursor ?? undefined, size } }),
+  unreadCount: () => http.get<{ count: number }>('/notifications/unread-count'),
+  readAll: () => http.post('/notifications/read-all'),
+  read: (id: number) => http.patch(`/notifications/${id}/read`)
 }
 
 export const feedApi = {

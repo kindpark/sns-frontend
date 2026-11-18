@@ -232,11 +232,15 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 }
 .dropdown .empty { padding: 16px; color: var(--muted); margin: 0; text-align: center; }
 .notif {
-  display: flex; flex-direction: column; gap: 2px; width: 100%; text-align: left;
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; text-align: left;
   padding: 10px 14px; border: 0; border-bottom: 1px solid var(--border);
   background: transparent; color: var(--text); font: inherit; cursor: pointer;
 }
 .notif:hover { background: var(--bg); }
+.notif.unread { background: color-mix(in srgb, var(--primary) 8%, var(--surface)); }
+.notif-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.notif-text small { color: var(--muted); }
+.notif.more { justify-content: center; color: var(--primary); font-weight: 600; }
 
 .toast {
   position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
