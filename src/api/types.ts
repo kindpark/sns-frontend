@@ -17,6 +17,9 @@ export interface Post {
   likeCount: number
   commentCount: number
   liked: boolean
+  /** 재게시 수 / 내가 재게시했는지 (API_SPEC §6.1, §6.8). 백엔드가 아직 안 채우면 없을 수 있다 */
+  repostCount?: number | null
+  reposted?: boolean | null
   createdAt: string
 }
 

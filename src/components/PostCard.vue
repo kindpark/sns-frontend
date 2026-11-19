@@ -26,7 +26,10 @@ const users = useUserStore()
 const likeCount = ref(props.post.likeCount)
 const commentCount = ref(props.post.commentCount)
 const liked = ref(props.post.liked)
+const repostCount = ref(props.post.repostCount ?? 0)
+const reposted = ref(props.post.reposted ?? false)
 const busy = ref(false)
+const repostBusy = ref(false)
 const error = ref('')
 
 watch(
@@ -35,6 +38,8 @@ watch(
     likeCount.value = p.likeCount
     commentCount.value = p.commentCount
     liked.value = p.liked
+    repostCount.value = p.repostCount ?? 0
+    reposted.value = p.reposted ?? false
   }
 )
 
@@ -66,6 +71,22 @@ async function toggleLike() {
     error.value = errorMessage(e)
   } finally {
     busy.value = false
+  }
+}
+
+// 재게시: 숫자는 화면 값에 ±1 하지 않고 서버가 돌려준 값을 그대로 쓴다 (§6.8)
+async function toggleRepost() {
+  if (repostBusy.value) return
+  repostBusy.value = true
+  error.value = ''
+  try {
+    const { data } = await postApi.toggleRepost(props.post.id)
+    reposted.value = data.reposted
+    repostCount.value = data.repostCount
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    repostBusy.value = false
   }
 }
 
@@ -158,6 +179,16 @@ defineExpose({
           💬 <span>{{ commentCount }}</span>
         </RouterLink>
         <span v-else class="btn ghost action static" title="답글">💬 <span>{{ commentCount }}</span></span>
+        <button
+          class="btn ghost action repost"
+          :class="{ active: reposted }"
+          :disabled="repostBusy"
+          :aria-pressed="reposted"
+          :title="reposted ? '재게시 취소' : '재게시'"
+          @click="toggleRepost"
+        >
+          🔁 <span>{{ repostCount }}</span>
+        </button>
         <button
           class="btn ghost action"
           :class="{ active: liked }"

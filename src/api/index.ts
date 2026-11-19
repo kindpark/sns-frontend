@@ -57,6 +57,9 @@ export const postApi = {
   /** 모든 사용자의 글 전체 (페이징 없음). 다른 사람 프로필 탭의 대체 경로 */
   all: () => http.get<Post[]>('/posts/all'),
   toggleLike: (id: number) => http.post<{ liked: boolean }>(`/posts/${id}/likes`),
+  /** 재게시 토글 (§6.8). repostCount 는 서버가 업데이트 후 다시 읽은 값 */
+  toggleRepost: (id: number) =>
+    http.post<{ reposted: boolean; repostCount: number }>(`/posts/${id}/reposts`),
   /** 이 글에 직접 달린 답글 목록 (오래된 순, 커서 페이징) */
   replies: (id: number, cursor: number | null, size = 20) =>
     http.get<PostPage>(`/posts/${id}/replies`, { params: { cursor: cursor ?? undefined, size } }),
