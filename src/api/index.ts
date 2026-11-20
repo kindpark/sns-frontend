@@ -60,6 +60,9 @@ export const postApi = {
   /** 재게시 토글 (§6.8). repostCount 는 서버가 업데이트 후 다시 읽은 값 */
   toggleRepost: (id: number) =>
     http.post<{ reposted: boolean; repostCount: number }>(`/posts/${id}/reposts`),
+  /** 인용 재게시 작성 (§6.10). 응답은 새로 만들어진 글(quoteId = id) */
+  quote: (id: number, content: string, imageUrl?: string | null) =>
+    http.post<Post>(`/posts/${id}/quotes`, { content, imageUrl: imageUrl || null }),
   /** 이 글에 직접 달린 답글 목록 (오래된 순, 커서 페이징) */
   replies: (id: number, cursor: number | null, size = 20) =>
     http.get<PostPage>(`/posts/${id}/replies`, { params: { cursor: cursor ?? undefined, size } }),

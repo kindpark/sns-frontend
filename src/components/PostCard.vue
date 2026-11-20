@@ -4,6 +4,8 @@ import { useRouter } from 'vue-router'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
+import QuoteDialog from '@/components/QuoteDialog.vue'
+import QuotedPostBox from '@/components/QuotedPostBox.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useUserStore } from '@/stores/users'
@@ -15,9 +17,11 @@ import { fullDate, timeAgo } from '@/utils/format'
  *  - hideParent: 스레드 화면처럼 부모 글이 이미 위에 보일 때 "원글 보기" 줄을 숨긴다
  *  - large: 스레드에서 지금 보고 있는 글. 글자를 키우고 정확한 작성 시각을 보여준다
  * 본인 글이면 ⋯ 메뉴에서 삭제할 수 있고, 삭제되면 deleted 이벤트로 목록에서 빼게 한다.
+ * 🔁 를 누르면 재게시 / 인용하기 메뉴. 인용 글을 쓰면 quoted 이벤트로 새 글을 넘긴다.
+ * 인용 글이면 본문 아래에 원글 상자를 그린다 (§6.10).
  */
 const props = defineProps<{ post: Post; link?: boolean; hideParent?: boolean; large?: boolean }>()
-const emit = defineEmits<{ deleted: [id: number] }>()
+const emit = defineEmits<{ deleted: [id: number]; quoted: [created: Post] }>()
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -28,6 +32,9 @@ const commentCount = ref(props.post.commentCount)
 const liked = ref(props.post.liked)
 const repostCount = ref(props.post.repostCount ?? 0)
 const reposted = ref(props.post.reposted ?? false)
+const quoteCount = ref(props.post.quoteCount ?? 0)
+// 🔁 옆 숫자는 재게시 + 인용 (X 와 같음, §6.10 [결정]). 저장은 서버가 따로 한다
+const shareCount = computed(() => repostCount.value + quoteCount.value)
 const busy = ref(false)
 const repostBusy = ref(false)
 const error = ref('')
@@ -40,6 +47,7 @@ watch(
     liked.value = p.liked
     repostCount.value = p.repostCount ?? 0
     reposted.value = p.reposted ?? false
+    quoteCount.value = p.quoteCount ?? 0
   }
 )
 
@@ -50,7 +58,8 @@ const profileRoute = computed(() => ({ name: 'profile', params: { id: props.post
 // 카드 클릭 → 스레드. 안쪽의 링크·버튼을 눌렀거나 글자를 드래그해 선택한 경우는 제외한다.
 function openThread(e: MouseEvent) {
   if (!props.link) return
-  if ((e.target as HTMLElement).closest('a, button, input, textarea')) return
+  // 인용하기 창(dialog)도 카드 안에 있으므로 그 안의 클릭은 무시한다
+  if ((e.target as HTMLElement).closest('a, button, input, textarea, dialog')) return
   if (window.getSelection()?.toString()) return
   if (e.ctrlKey || e.metaKey) {
     window.open(router.resolve(postRoute.value).href, '_blank')
@@ -76,6 +85,7 @@ async function toggleLike() {
 
 // 재게시: 숫자는 화면 값에 ±1 하지 않고 서버가 돌려준 값을 그대로 쓴다 (§6.8)
 async function toggleRepost() {
+  closeShareMenu()
   if (repostBusy.value) return
   repostBusy.value = true
   error.value = ''
@@ -106,6 +116,33 @@ function toggleMenu() {
   document.addEventListener('click', onOutside, true)
 }
 onBeforeUnmount(closeMenu)
+
+// 🔁 메뉴: 재게시 / 인용하기. ⋯ 메뉴와 같은 방식으로 바깥 클릭에 닫힌다
+const shareOpen = ref(false)
+const shareEl = ref<HTMLElement | null>(null)
+function onShareOutside(e: MouseEvent) {
+  if (!shareEl.value?.contains(e.target as Node)) closeShareMenu()
+}
+function closeShareMenu() {
+  shareOpen.value = false
+  document.removeEventListener('click', onShareOutside, true)
+}
+function toggleShareMenu() {
+  if (shareOpen.value) return closeShareMenu()
+  shareOpen.value = true
+  document.addEventListener('click', onShareOutside, true)
+}
+onBeforeUnmount(closeShareMenu)
+
+const quoting = ref(false)
+function openQuote() {
+  closeShareMenu()
+  quoting.value = true
+}
+function onQuoted(created: Post) {
+  quoteCount.value += 1
+  emit('quoted', created)
+}
 
 const deleting = ref(false)
 async function remove() {
@@ -171,6 +208,7 @@ defineExpose({
 
       <p class="content">{{ post.content }}</p>
       <img v-if="post.imageUrl" :src="post.imageUrl" alt="" class="post-img" loading="lazy" referrerpolicy="no-referrer" />
+      <QuotedPostBox v-if="post.quoteId != null" :quote-id="post.quoteId" :post="post.quotedPost" />
 
       <p v-if="large" class="muted post-date">{{ fullDate(post.createdAt) }}</p>
 
@@ -179,16 +217,25 @@ defineExpose({
           💬 <span>{{ commentCount }}</span>
         </RouterLink>
         <span v-else class="btn ghost action static" title="답글">💬 <span>{{ commentCount }}</span></span>
-        <button
-          class="btn ghost action repost"
-          :class="{ active: reposted }"
-          :disabled="repostBusy"
-          :aria-pressed="reposted"
-          :title="reposted ? '재게시 취소' : '재게시'"
-          @click="toggleRepost"
-        >
-          🔁 <span>{{ repostCount }}</span>
-        </button>
+        <div ref="shareEl" class="share-wrap">
+          <button
+            class="btn ghost action repost"
+            :class="{ active: reposted }"
+            :disabled="repostBusy"
+            aria-haspopup="menu"
+            :aria-expanded="shareOpen"
+            :title="`재게시 ${repostCount} · 인용 ${quoteCount}`"
+            @click="toggleShareMenu"
+          >
+            🔁 <span>{{ shareCount }}</span>
+          </button>
+          <div v-if="shareOpen" class="menu share-menu" role="menu">
+            <button class="menu-item" role="menuitem" @click="toggleRepost">
+              {{ reposted ? '재게시 취소' : '재게시' }}
+            </button>
+            <button class="menu-item" role="menuitem" @click="openQuote">인용하기</button>
+          </div>
+        </div>
         <button
           class="btn ghost action"
           :class="{ active: liked }"
@@ -202,5 +249,6 @@ defineExpose({
       </footer>
       <p v-if="error" class="error">{{ error }}</p>
     </div>
+    <QuoteDialog v-if="quoting" :post="post" @close="quoting = false" @quoted="onQuoted" />
   </article>
 </template>

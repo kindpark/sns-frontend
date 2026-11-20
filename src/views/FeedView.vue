@@ -96,7 +96,7 @@ onMounted(() => load(true))
   </div>
 
   <p v-if="loadError" class="error">{{ loadError }}</p>
-  <PostCard v-for="p in posts" :key="p.id" :post="p" link @deleted="removePost" />
+  <PostCard v-for="p in posts" :key="p.id" :post="p" link @deleted="removePost" @quoted="onCreated" />
   <p v-if="!loading && !posts.length && !loadError" class="muted center">
     아직 글이 없어요. 첫 글을 쓰거나 다른 사용자를 팔로우해 보세요.
   </p>

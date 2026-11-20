@@ -94,6 +94,23 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 .post-foot .action { padding: 4px 10px; font-size: 13px; color: var(--muted); }
 .post-foot .action.active { color: var(--danger); }
 .post-foot .action.repost.active { color: #00a86b; font-weight: 600; }
+.share-wrap { position: relative; }
+.share-menu { left: 0; right: auto; }
+
+/* ---- 인용 글 안의 원글 상자 (§6.10) ---- */
+.quoted {
+  display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; padding: 10px 12px;
+  border: 1px solid var(--border); border-radius: 12px; color: var(--text); text-decoration: none;
+}
+a.quoted:hover { background: var(--bg); }
+.quoted-head { display: flex; align-items: center; gap: 6px; font-size: 13px; min-width: 0; }
+.quoted-head .muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.quoted-content {
+  white-space: pre-wrap; word-break: break-word; font-size: 14px;
+  display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden;
+}
+.quoted-img { max-width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; }
+.quoted-missing { font-size: 13px; }
 .post-foot .action.static { cursor: default; }
 
 .avatar {

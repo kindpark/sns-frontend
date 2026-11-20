@@ -20,6 +20,11 @@ export interface Post {
   /** 재게시 수 / 내가 재게시했는지 (API_SPEC §6.1, §6.8). 백엔드가 아직 안 채우면 없을 수 있다 */
   repostCount?: number | null
   reposted?: boolean | null
+  /** 인용 재게시 (§6.10). quoteId 가 있으면 인용 글. quotedPost 가 null 이면 원글이 삭제된 것,
+   *  필드 자체가 없으면(백엔드가 아직 안 채움) 프론트가 quoteId 로 따로 불러온다 */
+  quoteId?: number | null
+  quoteCount?: number | null
+  quotedPost?: Post | null
   createdAt: string
 }
 
