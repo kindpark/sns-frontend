@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { errorMessage } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
+import ImageViewer from '@/components/ImageViewer.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 
@@ -73,4 +74,6 @@ async function logout() {
   <Transition name="fade">
     <div v-if="notifications.toast" class="toast" role="status">{{ notifications.messageOf(notifications.toast) }}</div>
   </Transition>
+
+  <ImageViewer />
 </template>

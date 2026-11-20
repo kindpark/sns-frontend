@@ -42,6 +42,9 @@ export const useNotificationStore = defineStore('notifications', () => {
         return `${who}님이 회원님의 글을 마음에 들어 합니다.`
       case 'repost.created':
         return `${who}님이 회원님의 글을 재게시했습니다.`
+      case 'quote.created':
+        // postId 는 새 인용 글이라 누르면 인용 글로 간다 (§9.2)
+        return `${who}님이 회원님의 글을 인용했습니다.`
       default:
         return `${who}님의 새 활동이 있습니다.`
     }

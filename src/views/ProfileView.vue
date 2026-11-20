@@ -8,6 +8,7 @@ import PostCard from '@/components/PostCard.vue'
 import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useImageViewer } from '@/stores/imageViewer'
 import { useUserStore } from '@/stores/users'
 import { joinedText } from '@/utils/format'
 
@@ -32,6 +33,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const users = useUserStore()
+const viewer = useImageViewer()
 
 const isMe = computed(() => auth.user?.id === props.id)
 const tab = computed<ProfileTab>(() => {
@@ -235,10 +237,28 @@ function goBack() {
 
   <section v-if="profile" class="card profile">
     <div class="banner">
-      <img v-if="profile.bannerImageUrl" :src="profile.bannerImageUrl" alt="" referrerpolicy="no-referrer" />
+      <button
+        v-if="profile.bannerImageUrl"
+        type="button"
+        class="img-zoom banner-zoom"
+        aria-label="배경 사진 크게 보기"
+        @click="viewer.open(profile.bannerImageUrl, { alt: '배경 사진' })"
+      >
+        <img :src="profile.bannerImageUrl" alt="" referrerpolicy="no-referrer" />
+      </button>
     </div>
     <div class="profile-top">
+      <button
+        v-if="profile.profileImageUrl"
+        type="button"
+        class="img-zoom avatar-zoom"
+        aria-label="프로필 사진 크게 보기"
+        @click="viewer.open(profile.profileImageUrl, { alt: '프로필 사진', shape: 'round' })"
+      >
+        <UserAvatar class="profile-avatar" :user-id="profile.id" :size="88" :src="profile.profileImageUrl" :name="profile.nickname" />
+      </button>
       <UserAvatar
+        v-else
         class="profile-avatar"
         :user-id="profile.id"
         :size="88"

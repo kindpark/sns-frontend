@@ -41,6 +41,12 @@ export const useAuthStore = defineStore('auth', () => {
     clear()
   }
 
+  /** 회원 탈퇴. 실패(비밀번호 틀림 등)하면 로그인 상태를 유지하고 예외를 넘긴다 */
+  async function withdraw(password: string) {
+    await userApi.withdraw(password)
+    clear()
+  }
+
   /** 서버 호출 없이 화면의 로그인 상태만 비운다. 401 처리에서 사용한다. */
   function clear() {
     user.value = null
@@ -51,5 +57,5 @@ export const useAuthStore = defineStore('auth', () => {
     if (user.value) user.value = { ...user.value, ...changes }
   }
 
-  return { user, isAuthenticated, restore, login, signup, logout, clear, patchUser }
+  return { user, isAuthenticated, restore, login, signup, logout, withdraw, clear, patchUser }
 })

@@ -106,7 +106,7 @@ export type ProfileTab = 'posts' | 'replies' | 'reposts' | 'media'
  */
 export interface AppNotification {
   id: number
-  type: 'follow.created' | 'reply.created' | 'like.created' | 'repost.created' | string
+  type: 'follow.created' | 'reply.created' | 'like.created' | 'repost.created' | 'quote.created' | string
   actorId: number
   postId: number | null
   createdAt: string

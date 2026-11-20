@@ -20,6 +20,8 @@ export const userApi = {
   login: (email: string, password: string) => http.post('/users/login', { email, password }),
   /** httpOnly 쿠키는 JavaScript 로 지울 수 없어 서버가 삭제해야 한다. */
   logout: () => http.post('/users/logout'),
+  /** 회원 탈퇴 (§4.4). 비밀번호를 다시 받는다. 성공하면 서버가 로그인 쿠키를 지운다 */
+  withdraw: (password: string) => http.delete('/users/me', { data: { password } }),
   me: () => http.get<CurrentUser>('/users/me'),
   /** 닉네임으로 가입 이메일 찾기. 닉네임은 중복될 수 있어 마스킹된 이메일 목록을 받는다. */
   findId: (nickname: string) => http.post<FindIdResponse>('/users/find-id', { nickname }),
