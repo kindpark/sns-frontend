@@ -118,3 +118,31 @@ export interface NotificationPage {
   notifications: AppNotification[]
   nextCursor: number | null
 }
+
+/** X 연동 (API_SPEC §14.3) */
+export interface XConnection {
+  connected: boolean
+  username: string | null
+  /** official 모드의 connect 응답에만 있다. 있으면 그 주소(X 로그인)로 이동한다 */
+  authorizeUrl?: string
+}
+
+export interface XAuthor {
+  id: string // X 의 id 는 2^53 을 넘을 수 있어 문자열
+  username: string
+  name: string
+  profileImageUrl: string | null
+}
+
+export interface XPost {
+  id: string
+  text: string
+  createdAt: string
+  author: XAuthor
+  url: string | null
+}
+
+export interface XTimelinePage {
+  items: XPost[]
+  nextCursor: string | null
+}

@@ -1,13 +1,18 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { feedApi, userApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
 import PostComposer from '@/components/PostComposer.vue'
+import XTimeline from '@/components/XTimeline.vue'
 import { useUserStore } from '@/stores/users'
 
 const users = useUserStore()
+const route = useRoute()
+// ?tab=x 면 X 탭. 우리 피드와 섞지 않는다 (API_SPEC §14.2)
+const tab = computed(() => (route.query.tab === 'x' ? 'x' : 'home'))
 const posts = ref<Post[]>([])
 const nextCursor = ref<number | null>(null)
 const loading = ref(false)
@@ -79,6 +84,18 @@ onMounted(() => load(true))
 </script>
 
 <template>
+  <nav class="tabs feed-tabs" role="tablist" aria-label="피드 탭">
+    <RouterLink :to="{ query: {} }" replace role="tab" class="tab" :class="{ active: tab === 'home' }" :aria-selected="tab === 'home'">
+      팔로잉
+    </RouterLink>
+    <RouterLink :to="{ query: { tab: 'x' } }" replace role="tab" class="tab" :class="{ active: tab === 'x' }" :aria-selected="tab === 'x'">
+      X
+    </RouterLink>
+  </nav>
+
+  <XTimeline v-if="tab === 'x'" />
+
+  <template v-else>
   <PostComposer @created="onCreated" />
 
   <section class="card">
@@ -106,4 +123,5 @@ onMounted(() => load(true))
       {{ loading ? '불러오는 중…' : '더 보기' }}
     </button>
   </div>
+  </template>
 </template>

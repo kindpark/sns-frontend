@@ -9,7 +9,9 @@ http.interceptors.response.use(
   (res) => res,
   (error: AxiosError<ApiErrorBody>) => {
     const isLogin = error.config?.url?.includes('/users/login')
-    if (error.response?.status === 401 && !isLogin) {
+    // X_TOKEN_EXPIRED 도 401 이지만 "X 연동이 만료"라는 뜻이지 우리 로그인이 풀린 게 아니다 (§14.3)
+    const isExternal = error.response?.data?.code === 'X_TOKEN_EXPIRED'
+    if (error.response?.status === 401 && !isLogin && !isExternal) {
       // 쿠키 없음/토큰 만료: 상태를 비우면 App.vue 의 watcher 가 로그인 화면으로 보낸다
       // logout() 은 서버를 다시 호출하므로 여기서 쓰지 않는다
       useAuthStore().clear()

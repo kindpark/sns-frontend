@@ -1,5 +1,7 @@
 import { http } from './http'
 import type {
+  XConnection,
+  XTimelinePage,
   CurrentUser,
   FeedResponse,
   FindIdResponse,
@@ -101,4 +103,13 @@ export const notificationApi = {
 export const feedApi = {
   list: (cursor: number | null, size = 20) =>
     http.get<FeedResponse>('/feeds', { params: { cursor: cursor ?? undefined, size } })
+}
+
+/** X 홈 타임라인 연동 (API_SPEC §14). 자동 재시도·자동 새로고침은 하지 않는다 (§14.5) */
+export const xApi = {
+  status: () => http.get<XConnection>('/integrations/x'),
+  connect: () => http.post<XConnection>('/integrations/x/connect'),
+  disconnect: () => http.delete('/integrations/x'),
+  timeline: (cursor: string | null, size = 10) =>
+    http.get<XTimelinePage>('/integrations/x/timeline', { params: { cursor: cursor ?? undefined, size } })
 }
