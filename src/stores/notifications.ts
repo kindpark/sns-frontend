@@ -71,7 +71,8 @@ export const useNotificationStore = defineStore('notifications', () => {
         notificationApi.unreadCount()
       ])
       available.value = true
-      await users.ensure(page.notifications.map((n) => n.actorId))
+      // 닉네임을 못 받아도 목록은 보여 준다 (문구는 "사용자 #id" 로 나온다)
+      await users.ensure(page.notifications.map((n) => n.actorId)).catch(() => {})
       items.value = []
       merge(page.notifications)
       nextCursor.value = page.nextCursor
@@ -108,6 +109,11 @@ export const useNotificationStore = defineStore('notifications', () => {
     const auth = useAuthStore()
     if (controller || !auth.isAuthenticated) return
     controller = new AbortController()
+
+    // 지난 알림은 SSE 연결과 상관없이 바로 불러온다.
+    // (서버가 첫 이벤트를 보내기 전까지 SSE 응답 헤더가 오지 않아 onopen 이 늦어질 수 있다.
+    //  onopen 에서만 불러오면 새로고침 직후 목록이 비어 보인다)
+    void refresh()
 
     fetchEventSource('/api/v1/notifications/subscribe', {
       credentials: 'same-origin',
