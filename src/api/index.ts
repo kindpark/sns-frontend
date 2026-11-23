@@ -33,10 +33,14 @@ export const userApi = {
     http.post('/users/password-reset/confirm', { token, newPassword }),
   /** 닉네임 일괄 조회 (최대 100개) */
   getUsers: (ids: number[]) => http.get<PublicUser[]>('/users', { params: { ids: ids.join(',') } }),
+  /** @아이디로 사용자 찾기 (API_SPEC §8.3). 없으면 404 USER_NOT_FOUND */
+  byHandle: (handle: string) => http.get<PublicUser>(`/users/handle/${encodeURIComponent(handle)}`),
   toggleFollow: (targetUserId: number) =>
     http.post<{ following: boolean }>(`/follows/${targetUserId}`),
   /** 프로필 헤더 (API_SPEC §8.3) */
   profile: (id: number) => http.get<Profile>(`/users/${id}/profile`),
+  /** 원글 수 (API_SPEC §8.3). 글은 post-feed 데이터라 프로필 헤더와 따로 받는다. `{ count }` 또는 숫자 */
+  postCount: (id: number) => http.get<{ count: number } | number>(`/users/${id}/posts/count`),
   /** 내 프로필 수정. 보낸 필드만 바뀐다 */
   updateMe: (body: ProfileUpdate) => http.patch<Profile>('/users/me', body),
   /** 프로필 탭 목록 (최신순, 커서 페이징) */
@@ -51,8 +55,9 @@ export const userApi = {
 }
 
 export const postApi = {
-  create: (content: string, imageUrl?: string) =>
-    http.post<Post>('/posts', { content, imageUrl: imageUrl || null }),
+  /** imageUrls 와 첫 장(imageUrl)을 둘 다 보낸다. imageUrls 를 모르는 백엔드도 첫 장은 저장한다 (§6.11) */
+  create: (content: string, imageUrls: string[] = []) =>
+    http.post<Post>('/posts', { content, imageUrl: imageUrls[0] ?? null, imageUrls }),
   get: (id: number) => http.get<Post>(`/posts/${id}`),
   /** 본인 글만 삭제할 수 있다 (남의 글이면 403) */
   remove: (id: number) => http.delete(`/posts/${id}`),

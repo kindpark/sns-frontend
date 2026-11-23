@@ -40,8 +40,13 @@ h2 { font-size: 18px; }
   position: sticky; top: 0; z-index: 10;
   display: flex; align-items: center; justify-content: space-between;
   padding: 10px 16px; background: var(--surface); border-bottom: 1px solid var(--border);
+  /* 홈 화면 앱(standalone)에서 아이폰 상태 표시줄·노치 아래로 내린다. 일반 브라우저에서는 0 */
+  padding-top: max(10px, env(safe-area-inset-top));
+  padding-left: max(16px, env(safe-area-inset-left));
+  padding-right: max(16px, env(safe-area-inset-right));
 }
-.brand { font-weight: 700; font-size: 18px; color: var(--text); }
+body { padding-bottom: env(safe-area-inset-bottom); }
+.brand { font-weight: 700; font-size: 18px; color: var(--text); white-space: nowrap; }
 .nav { display: flex; align-items: center; gap: 8px; }
 .me small, small { color: var(--muted); }
 .container { max-width: 640px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
@@ -141,8 +146,12 @@ a.quoted:hover { background: var(--bg); }
   border: 2px dashed var(--primary); border-radius: 12px; pointer-events: none;
   background: color-mix(in srgb, var(--primary) 12%, var(--surface)); color: var(--primary); font-weight: 700;
 }
+.composer-images { display: grid; gap: 6px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.composer-images.n1 { grid-template-columns: minmax(0, 1fr); justify-items: start; }
 .composer-image { position: relative; align-self: flex-start; max-width: 100%; }
 .composer-image img { display: block; max-width: 100%; max-height: 320px; border-radius: 12px; }
+.composer-images:not(.n1) .composer-image { width: 100%; }
+.composer-images:not(.n1) .composer-image img { width: 100%; height: 160px; object-fit: cover; }
 .composer-image .remove {
   position: absolute; top: 6px; right: 6px; background: rgba(0, 0, 0, 0.6); color: #fff; border: 0;
 }
@@ -248,6 +257,20 @@ a.quoted:hover { background: var(--bg); }
 }
 .viewer-close:hover { background: rgba(255, 255, 255, 0.3); }
 .viewer-broken { color: #fff; }
+.viewer-nav {
+  position: fixed; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; border-radius: 50%; border: 0;
+  background: rgba(255, 255, 255, 0.15); color: #fff; font-size: 28px; line-height: 1; cursor: pointer;
+  display: flex; align-items: center; justify-content: center; padding: 0 0 4px;
+}
+.viewer-nav:hover:not(:disabled) { background: rgba(255, 255, 255, 0.3); }
+.viewer-nav:disabled { opacity: 0.25; cursor: default; }
+.viewer-nav:focus-visible, .viewer-close:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.viewer-nav.prev { left: 16px; }
+.viewer-nav.next { right: 16px; }
+.viewer-count {
+  position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); margin: 0;
+  padding: 4px 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.5); color: #fff; font-size: 13px;
+}
 
 /* 프로필 수정: 계정 삭제 */
 .danger-zone { margin-top: 8px; padding-top: 12px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
@@ -262,6 +285,16 @@ a.quoted:hover { background: var(--bg); }
 .me:hover span { text-decoration: underline; }
 .content { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .post-img { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 8px; }
+/* 이미지 2~4장 격자 (§6.11). 2: 좌우 / 3: 왼쪽 큰 것 + 오른쪽 위아래 / 4: 2x2 */
+.post-images.grid {
+  display: grid; gap: 2px; margin-bottom: 8px; border-radius: 12px; overflow: hidden;
+  grid-template-columns: 1fr 1fr; aspect-ratio: 16 / 9; max-height: 320px;
+}
+.post-images.grid.n2 { grid-template-rows: 1fr; }
+.post-images.grid.n3, .post-images.grid.n4 { grid-template-rows: 1fr 1fr; }
+.post-images.grid.n3 .cell:first-child { grid-row: span 2; }
+.post-images.grid .cell { width: 100%; height: 100%; min-height: 0; max-width: none; }
+.post-images.grid img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .post-foot { display: flex; gap: 4px; align-items: center; }
 /* 스레드: 부모 글은 왼쪽 선으로 이어 보이게, 보던 글은 강조 */
 .reply-to { margin: 0 0 6px; font-size: 13px; }
@@ -329,3 +362,41 @@ a.quoted:hover { background: var(--bg); }
 }
 .x-text { margin: 4px 0 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .x-connect .small, .x-body .small { font-size: 13px; }
+
+/* ---- 반응형: 휴대폰 (480px 이하) ----
+   머리줄이 넘치지 않게 닉네임 글자를 숨기고(사진만), 여백을 줄여 글이 들어갈 폭을 늘린다 */
+@media (max-width: 480px) {
+  .topbar {
+    padding: 8px 12px; gap: 8px;
+    padding-top: max(8px, env(safe-area-inset-top));
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  /* 아이폰 Safari 는 16px 보다 작은 입력칸을 누르면 화면을 확대한다 */
+  input, textarea, select { font-size: 16px; }
+  .brand { font-size: 16px; }
+  .nav { gap: 2px; }
+  .nav .me > span:not(.avatar), .nav .me > small { display: none; }
+  .nav .btn.ghost { padding: 6px 8px; }
+  .container { padding: 10px 8px; gap: 10px; }
+  .card { padding: 12px; }
+  .composer-images:not(.n1) .composer-image img { height: 120px; }
+  .viewer-nav { width: 36px; height: 36px; font-size: 24px; }
+  .viewer-nav.prev { left: 6px; }
+  .viewer-nav.next { right: 6px; }
+  .viewer img { max-width: 100vw; border-radius: 0; }
+}
+
+/* ---- 당겨서 새로고침 (피드). 당긴 만큼 높이가 늘어나며 아래 내용을 밀어 내린다 ---- */
+.ptr {
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+  color: var(--muted); font-size: 13px; transition: height 0.15s;
+}
+.ptr:empty { display: none; }
+.ptr.ready { color: var(--primary); font-weight: 600; }
+.ptr.busy span::before {
+  content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -2px;
+  border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: ptr-spin 0.7s linear infinite;
+}
+@keyframes ptr-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ptr { transition: none; } .ptr.busy span::before { animation: none; } }

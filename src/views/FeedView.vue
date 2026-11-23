@@ -2,7 +2,10 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { feedApi, userApi } from '@/api'
-import { errorMessage } from '@/api/http'
+import axios from 'axios'
+import { errorMessage, isMissingApi } from '@/api/http'
+import { useAuthStore } from '@/stores/auth'
+import { usePullToRefresh } from '@/utils/usePullToRefresh'
 import type { Post } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
 import PostComposer from '@/components/PostComposer.vue'
@@ -10,6 +13,7 @@ import XTimeline from '@/components/XTimeline.vue'
 import { useUserStore } from '@/stores/users'
 
 const users = useUserStore()
+const auth = useAuthStore()
 const route = useRoute()
 // ?tab=x 면 X 탭. 우리 피드와 섞지 않는다 (API_SPEC §14.2)
 const tab = computed(() => (route.query.tab === 'x' ? 'x' : 'home'))
@@ -18,7 +22,8 @@ const nextCursor = ref<number | null>(null)
 const loading = ref(false)
 const loadError = ref('')
 
-const followId = ref<number | null>(null)
+const followHandle = ref('')
+const followBusy = ref(false)
 const followMsg = ref('')
 const followErr = ref('')
 let currentRequestId = 0;
@@ -64,26 +69,69 @@ function removePost(id: number) {
   posts.value = posts.value.filter((p) => p.id !== id)
 }
 
+/**
+ * @아이디로 팔로우/해제. 아이디 → 사용자 id 를 먼저 찾고(GET /users/handle/{handle}), 그 id 로 토글한다.
+ * 아이디 규칙은 프로필 수정과 같다: 영문 소문자·숫자·_ 4~15자 (API_SPEC §8.3). 앞의 @ 는 붙여도 된다.
+ */
+const HANDLE_RE = /^[a-z0-9_]{4,15}$/
 async function toggleFollow() {
   followMsg.value = ''
   followErr.value = ''
-  const id = followId.value
-  if (!id || id < 1) return
+  const handle = followHandle.value.trim().replace(/^@/, '').toLowerCase()
+  if (!handle) return
+  if (!HANDLE_RE.test(handle)) {
+    followErr.value = '아이디는 영문 소문자·숫자·_ 4~15자입니다.'
+    return
+  }
+  followBusy.value = true
   try {
-    const { data } = await userApi.toggleFollow(id)
-    await users.ensure([id])
+    let target
+    try {
+      target = (await userApi.byHandle(handle)).data
+    } catch (e) {
+      if (isMissingApi(e)) followErr.value = '백엔드에 아이디로 찾기 API(GET /users/handle/{handle})가 아직 없습니다.'
+      else if (axios.isAxiosError(e) && e.response?.status === 404) followErr.value = `@${handle} 사용자를 찾을 수 없습니다.`
+      else followErr.value = errorMessage(e)
+      return
+    }
+    if (target.id === auth.user?.id) {
+      followErr.value = '자기 자신은 팔로우할 수 없습니다.'
+      return
+    }
+    const { data } = await userApi.toggleFollow(target.id)
+    users.put(target)
     followMsg.value = data.following
-      ? `${users.name(id)} 님을 팔로우했습니다. 피드에는 최대 1분 뒤 반영됩니다.`
-      : `${users.name(id)} 님 팔로우를 해제했습니다.`
+      ? `${target.nickname}(@${handle}) 님을 팔로우했습니다. 피드에는 최대 1분 뒤 반영됩니다.`
+      : `${target.nickname}(@${handle}) 님 팔로우를 해제했습니다.`
+    followHandle.value = ''
   } catch (e) {
     followErr.value = errorMessage(e)
+  } finally {
+    followBusy.value = false
   }
 }
 
 onMounted(() => load(true))
+
+// 휴대폰: 맨 위에서 아래로 당겼다 놓으면 지금 탭을 새로고침. X 탭은 컴포넌트를 다시 만들어 처음부터 불러온다
+const xKey = ref(0)
+const ptr = usePullToRefresh(async () => {
+  if (tab.value === 'x') xKey.value++
+  else await load(true)
+})
 </script>
 
 <template>
+  <div
+    class="ptr"
+    :class="{ ready: ptr.pull.value >= ptr.threshold, busy: ptr.refreshing.value }"
+    :style="{ height: `${ptr.refreshing.value ? 44 : ptr.pull.value}px` }"
+    role="status"
+    aria-live="polite"
+  >
+    <span v-if="ptr.refreshing.value">새로고침 중…</span>
+    <span v-else-if="ptr.pull.value > 0">{{ ptr.pull.value >= ptr.threshold ? '↑ 놓으면 새로고침' : '↓ 당겨서 새로고침' }}</span>
+  </div>
   <nav class="tabs feed-tabs" role="tablist" aria-label="피드 탭">
     <RouterLink :to="{ query: {} }" replace role="tab" class="tab" :class="{ active: tab === 'home' }" :aria-selected="tab === 'home'">
       팔로잉
@@ -93,15 +141,25 @@ onMounted(() => load(true))
     </RouterLink>
   </nav>
 
-  <XTimeline v-if="tab === 'x'" />
+  <XTimeline v-if="tab === 'x'" :key="xKey" />
 
   <template v-else>
   <PostComposer @created="onCreated" />
 
   <section class="card">
     <form class="row" @submit.prevent="toggleFollow">
-      <input v-model.number="followId" type="number" min="1" placeholder="사용자 ID로 팔로우/해제 (예: 2)" />
-      <button class="btn">팔로우 토글</button>
+      <input
+        v-model="followHandle"
+        type="text"
+        inputmode="text"
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        maxlength="16"
+        placeholder="@아이디로 팔로우/해제"
+        aria-label="팔로우할 사용자의 @아이디"
+      />
+      <button class="btn" :disabled="followBusy || !followHandle.trim()">팔로우 토글</button>
     </form>
     <p v-if="followMsg" class="ok">{{ followMsg }}</p>
     <p v-if="followErr" class="error">{{ followErr }}</p>

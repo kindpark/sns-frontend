@@ -15,6 +15,79 @@ const MAX_BYTES = 5 * 1024 * 1024
 /** 직접 넣은 주소는 http(s), 업로드한 주소는 /api/v1/images/... (같은 출처) */
 export const IMAGE_URL_RE = /^(https?:\/\/|\/api\/v1\/images\/)/i
 
+/** 올릴 수 없는 파일이면 그 이유, 괜찮으면 null. 여러 장 입력(useImageList)도 같이 쓴다 */
+export function imageFileError(file: File): string | null {
+  if (!IMAGE_TYPES.includes(file.type)) return 'PNG, JPG, GIF, WEBP 이미지만 올릴 수 있습니다.'
+  if (file.size > MAX_BYTES) return '이미지는 5MB 이하만 올릴 수 있습니다.'
+  return null
+}
+
+/** 쓸 수 없는 주소면 그 이유, 괜찮으면 null */
+export function imageUrlError(u: string, maxUrl: number): string | null {
+  if (!IMAGE_URL_RE.test(u)) return '이미지 주소는 http:// 또는 https:// 로 시작해야 합니다.'
+  if (u.length > maxUrl) return `이미지 주소가 너무 깁니다 (${maxUrl}자 이하).`
+  return null
+}
+
+export function uploadErrorMessage(e: unknown): string {
+  return isMissingApi(e)
+    ? '백엔드에 이미지 업로드 API(POST /images)가 아직 없습니다. 웹페이지의 이미지는 끌어다 놓으면 주소로 들어갑니다.'
+    : errorMessage(e)
+}
+
+/** 웹페이지에서 끌어온 이미지의 주소. 링크(<a>)를 끌어온 경우는 이미지가 아니므로 거른다 */
+export function imageUrlFromDrop(dt: DataTransfer): string | null {
+  const html = dt.getData('text/html')
+  if (html) {
+    // DOMParser 로 만든 문서는 스크립트를 실행하거나 이미지를 불러오지 않는다
+    const src = new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src')
+    if (src && /^https?:\/\//i.test(src)) return src
+  }
+  const uri = dt
+    .getData('text/uri-list')
+    .split(/\r?\n/)
+    .find((l) => l && !l.startsWith('#'))
+    ?.trim()
+  if (uri && /^https?:\/\/.+\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(uri)) return uri
+  return null
+}
+
+/** 끌어다 놓기 오버레이용. 안쪽 요소를 지날 때마다 enter/leave 가 번갈아 오므로 깊이를 센다 */
+export function useDropZone(onDropData: (dt: DataTransfer) => void) {
+  const dragDepth = ref(0)
+  const dragging = computed(() => dragDepth.value > 0)
+  function droppable(e: DragEvent): boolean {
+    const types = e.dataTransfer?.types
+    return !!types && (types.includes('Files') || types.includes('text/uri-list'))
+  }
+  return {
+    dragging,
+    dragHandlers: {
+      dragenter(e: DragEvent) {
+        if (!droppable(e)) return
+        e.preventDefault()
+        dragDepth.value++
+      },
+      dragover(e: DragEvent) {
+        if (!droppable(e)) return
+        e.preventDefault()
+        e.dataTransfer!.dropEffect = 'copy'
+      },
+      dragleave(e: DragEvent) {
+        if (!droppable(e)) return
+        dragDepth.value = Math.max(0, dragDepth.value - 1)
+      },
+      drop(e: DragEvent) {
+        if (!droppable(e)) return
+        e.preventDefault()
+        e.stopPropagation() // 프로필 창처럼 놓을 곳이 여러 개여도 한 곳에만 들어가게
+        dragDepth.value = 0
+        onDropData(e.dataTransfer!)
+      }
+    }
+  }
+}
+
 export function useImageInput(opts: { maxUrl: number; initial?: string | null }) {
   const url = ref<string | null>(opts.initial ?? null)
   const localPreview = ref<string | null>(null) // 업로드 중 미리보기 (blob:)
@@ -44,12 +117,9 @@ export function useImageInput(opts: { maxUrl: number; initial?: string | null })
       clear()
       return true
     }
-    if (!IMAGE_URL_RE.test(u)) {
-      error.value = '이미지 주소는 http:// 또는 https:// 로 시작해야 합니다.'
-      return false
-    }
-    if (u.length > opts.maxUrl) {
-      error.value = `이미지 주소가 너무 깁니다 (${opts.maxUrl}자 이하).`
+    const bad = imageUrlError(u, opts.maxUrl)
+    if (bad) {
+      error.value = bad
       return false
     }
     clear()
@@ -59,12 +129,9 @@ export function useImageInput(opts: { maxUrl: number; initial?: string | null })
 
   async function useFile(file: File) {
     error.value = ''
-    if (!IMAGE_TYPES.includes(file.type)) {
-      error.value = 'PNG, JPG, GIF, WEBP 이미지만 올릴 수 있습니다.'
-      return
-    }
-    if (file.size > MAX_BYTES) {
-      error.value = '이미지는 5MB 이하만 올릴 수 있습니다.'
+    const bad = imageFileError(file)
+    if (bad) {
+      error.value = bad
       return
     }
     clear()
@@ -82,61 +149,13 @@ export function useImageInput(opts: { maxUrl: number; initial?: string | null })
     } catch (e) {
       if (mine !== seq) return
       clearPreview()
-      error.value = isMissingApi(e)
-        ? '백엔드에 이미지 업로드 API(POST /images)가 아직 없습니다. 웹페이지의 이미지는 끌어다 놓으면 주소로 들어갑니다.'
-        : errorMessage(e)
+      error.value = uploadErrorMessage(e)
     } finally {
       if (mine === seq) uploading.value = false
     }
   }
 
-  // ---- 끌어다 놓기 ----
-  // 안쪽 요소를 지날 때마다 enter/leave 가 번갈아 오므로 깊이를 세어 오버레이 깜빡임을 막는다
-  const dragDepth = ref(0)
-  const dragging = computed(() => dragDepth.value > 0)
-
-  function droppable(e: DragEvent): boolean {
-    const types = e.dataTransfer?.types
-    return !!types && (types.includes('Files') || types.includes('text/uri-list'))
-  }
-  function onDragEnter(e: DragEvent) {
-    if (!droppable(e)) return
-    e.preventDefault()
-    dragDepth.value++
-  }
-  function onDragOver(e: DragEvent) {
-    if (!droppable(e)) return
-    e.preventDefault()
-    e.dataTransfer!.dropEffect = 'copy'
-  }
-  function onDragLeave(e: DragEvent) {
-    if (!droppable(e)) return
-    dragDepth.value = Math.max(0, dragDepth.value - 1)
-  }
-
-  /** 웹페이지에서 끌어온 이미지의 주소. 링크(<a>)를 끌어온 경우는 이미지가 아니므로 거른다 */
-  function imageUrlFromDrop(dt: DataTransfer): string | null {
-    const html = dt.getData('text/html')
-    if (html) {
-      // DOMParser 로 만든 문서는 스크립트를 실행하거나 이미지를 불러오지 않는다
-      const src = new DOMParser().parseFromString(html, 'text/html').querySelector('img')?.getAttribute('src')
-      if (src && /^https?:\/\//i.test(src)) return src
-    }
-    const uri = dt
-      .getData('text/uri-list')
-      .split(/\r?\n/)
-      .find((l) => l && !l.startsWith('#'))
-      ?.trim()
-    if (uri && /^https?:\/\/.+\.(png|jpe?g|gif|webp|avif|svg)(\?.*)?$/i.test(uri)) return uri
-    return null
-  }
-
-  function onDrop(e: DragEvent) {
-    if (!droppable(e)) return
-    e.preventDefault()
-    e.stopPropagation() // 프로필 창처럼 놓을 곳이 여러 개여도 한 곳에만 들어가게
-    dragDepth.value = 0
-    const dt = e.dataTransfer!
+  const drop = useDropZone((dt) => {
     const webUrl = imageUrlFromDrop(dt)
     if (webUrl) {
       setUrl(webUrl)
@@ -148,7 +167,7 @@ export function useImageInput(opts: { maxUrl: number; initial?: string | null })
       return
     }
     error.value = '이미지만 넣을 수 있습니다.'
-  }
+  })
 
   /** 붙여넣기: 이미지 파일이면 업로드하고 true, 글자면 그대로 두고 false */
   function onPaste(e: ClipboardEvent): boolean {
@@ -173,13 +192,12 @@ export function useImageInput(opts: { maxUrl: number; initial?: string | null })
     uploading,
     progress,
     error,
-    dragging,
+    dragging: drop.dragging,
     clear,
     setUrl,
     useFile,
     onPick,
     onPaste,
-    onDrop,
-    dragHandlers: { dragenter: onDragEnter, dragover: onDragOver, dragleave: onDragLeave, drop: onDrop }
+    dragHandlers: drop.dragHandlers
   }
 }

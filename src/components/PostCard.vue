@@ -3,12 +3,12 @@ import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
-import type { Post } from '@/api/types'
+import { postImages, type Post } from '@/api/types'
+import PostImages from '@/components/PostImages.vue'
 import QuoteDialog from '@/components/QuoteDialog.vue'
 import QuotedPostBox from '@/components/QuotedPostBox.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
-import { useImageViewer } from '@/stores/imageViewer'
 import { useUserStore } from '@/stores/users'
 import { fullDate, timeAgo } from '@/utils/format'
 
@@ -27,7 +27,7 @@ const emit = defineEmits<{ deleted: [id: number]; quoted: [created: Post] }>()
 const router = useRouter()
 const auth = useAuthStore()
 const users = useUserStore()
-const viewer = useImageViewer()
+const images = computed(() => postImages(props.post))
 
 const likeCount = ref(props.post.likeCount)
 const commentCount = ref(props.post.commentCount)
@@ -209,9 +209,7 @@ defineExpose({
       </p>
 
       <p class="content">{{ post.content }}</p>
-      <button v-if="post.imageUrl" type="button" class="img-zoom" aria-label="이미지 크게 보기" @click="viewer.open(post.imageUrl)">
-        <img :src="post.imageUrl" alt="" class="post-img" loading="lazy" referrerpolicy="no-referrer" />
-      </button>
+      <PostImages :urls="images" />
       <QuotedPostBox v-if="post.quoteId != null" :quote-id="post.quoteId" :post="post.quotedPost" />
 
       <p v-if="large" class="muted post-date">{{ fullDate(post.createdAt) }}</p>

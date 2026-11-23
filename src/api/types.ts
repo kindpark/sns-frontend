@@ -13,7 +13,10 @@ export interface Post {
   userId: number
   parentId: number | null
   content: string
+  /** 첫 장 (대표 이미지). imageUrls 가 있으면 imageUrls[0] 과 같다 */
   imageUrl: string | null
+  /** 이미지 여러 장, 최대 4 (API_SPEC §6.11). 백엔드가 아직 안 채우면 없다 → postImages() 로 읽는다 */
+  imageUrls?: string[] | null
   likeCount: number
   commentCount: number
   liked: boolean
@@ -26,6 +29,12 @@ export interface Post {
   quoteCount?: number | null
   quotedPost?: Post | null
   createdAt: string
+}
+
+/** 글에 붙은 이미지들. imageUrls 가 없는 예전 응답은 imageUrl 하나짜리로 본다 (§6.11 호환) */
+export function postImages(p: Pick<Post, 'imageUrl' | 'imageUrls'>): string[] {
+  if (p.imageUrls && p.imageUrls.length) return p.imageUrls
+  return p.imageUrl ? [p.imageUrl] : []
 }
 
 /** 커서 페이지. 피드와 답글 목록이 같은 형태를 쓴다. */
@@ -68,7 +77,8 @@ export interface Profile {
   createdAt: string | null
   followerCount: number | null
   followingCount: number | null
-  postCount: number | null
+  /** 프로필 응답에는 없다. 화면이 GET /users/{id}/posts/count 로 따로 받아 채운다 (서비스 경계, §8.3) */
+  postCount?: number | null
   /** 내 프로필인지 */
   me: boolean
   /** 내가 이 사람을 팔로우 중인지. 모르면 null */

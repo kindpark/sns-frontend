@@ -3,7 +3,7 @@ import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { postApi, userApi } from '@/api'
 import { errorMessage, isMissingApi } from '@/api/http'
-import type { Post, Profile, ProfileTab, ProfileUpdate } from '@/api/types'
+import { postImages, type Post, type Profile, type ProfileTab, type ProfileUpdate } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
 import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -66,7 +66,8 @@ async function loadProfile(id: number) {
   try {
     const { data } = await userApi.profile(id)
     if (seq !== profileSeq) return
-    profile.value = data
+    profile.value = { ...data, postCount: null }
+    void loadPostCount(id, seq) // 글 수는 post 쪽 API. 헤더를 막지 않게 따로, 기다리지 않고
     following.value = data.followedByMe
     users.put({ id, nickname: data.nickname, handle: data.handle, bio: data.bio, profileImageUrl: data.profileImageUrl })
   } catch (e) {
@@ -97,6 +98,18 @@ async function loadProfile(id: number) {
       me: auth.user?.id === id,
       followedByMe: null
     }
+  }
+}
+
+/** 원글 수. 실패하면 숫자만 안 보이고 나머지 헤더는 그대로 */
+async function loadPostCount(id: number, seq: number) {
+  try {
+    const { data } = await userApi.postCount(id)
+    const n = typeof data === 'number' ? data : data?.count
+    if (seq !== profileSeq || !profile.value || typeof n !== 'number') return
+    profile.value.postCount = n
+  } catch {
+    /* 글 수 API 가 없거나 실패: 표시만 생략 */
   }
 }
 
@@ -147,7 +160,7 @@ function pickMine(all: Post[], t: ProfileTab): Post[] {
       : t === 'replies'
         ? all.filter((p) => p.parentId != null)
         : t === 'media'
-          ? all.filter((p) => !!p.imageUrl)
+          ? all.filter((p) => postImages(p).length > 0)
           : [] // 재게시는 아직 기능이 없다
   return [...list].sort((a, b) => b.id - a.id)
 }
