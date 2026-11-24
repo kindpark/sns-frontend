@@ -71,7 +71,7 @@ function removePost(id: number) {
 
 /**
  * @아이디로 팔로우/해제. 아이디 → 사용자 id 를 먼저 찾고(GET /users/handle/{handle}), 그 id 로 토글한다.
- * 아이디 규칙은 프로필 수정과 같다: 영문 소문자·숫자·_ 4~15자 (API_SPEC §8.3). 앞의 @ 는 붙여도 된다.
+ * 찾기는 첫 글자를 검사하지 않는다 (규칙이 생기기 전에 만든 아이디도 찾을 수 있게). 앞의 @ 는 붙여도 된다.
  */
 const HANDLE_RE = /^[a-z0-9_]{4,15}$/
 async function toggleFollow() {

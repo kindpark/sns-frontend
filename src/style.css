@@ -80,6 +80,7 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 .center { text-align: center; }
 .muted { color: var(--muted); font-size: 13px; }
 .error { color: var(--danger); margin: 0; font-size: 13px; }
+.hint { margin: 0; }
 .ok { color: var(--ok); margin: 8px 0 0; font-size: 13px; }
 
 /* ---- X 스타일 게시글 카드: 왼쪽 사진, 오른쪽 본문 ---- */
@@ -400,3 +401,6 @@ a.quoted:hover { background: var(--bg); }
 }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .ptr { transition: none; } .ptr.busy span::before { animation: none; } }
+
+/* 글자 수 (한도에 가까울 때만) */
+.char-count { align-self: flex-end; }

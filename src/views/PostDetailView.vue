@@ -6,6 +6,8 @@ import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
 import { useUserStore } from '@/stores/users'
+import CharCount from '@/components/CharCount.vue'
+import { MAX_POST_LENGTH } from '@/utils/post'
 
 /**
  * X 스타일 스레드 화면.
@@ -207,9 +209,10 @@ async function submit() {
         <textarea
           v-model="text"
           rows="2"
-          maxlength="1000"
+          :maxlength="MAX_POST_LENGTH"
           :placeholder="`${users.name(post.userId)}님에게 답글 남기기`"
         />
+        <CharCount :text="text" :max="MAX_POST_LENGTH" />
         <div class="row end">
           <span v-if="sendError" class="error">{{ sendError }}</span>
           <button class="btn primary" :disabled="sending || !text.trim()">{{ sending ? '등록 중…' : '답글' }}</button>

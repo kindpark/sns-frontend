@@ -5,6 +5,8 @@ import { errorMessage } from '@/api/http'
 import type { Post } from '@/api/types'
 import { IMAGE_TYPES } from '@/utils/useImageInput'
 import { useImageList } from '@/utils/useImageList'
+import CharCount from '@/components/CharCount.vue'
+import { MAX_POST_LENGTH } from '@/utils/post'
 
 /**
  * 글쓰기 창. 이미지는 최대 4장 (API_SPEC §6.11). 끌어다 놓기, 붙여넣기, 🖼 파일 고르기(여러 개),
@@ -52,7 +54,8 @@ async function submit() {
 <template>
   <section class="card composer" :class="{ dragging: imgs.dragging.value }" v-on="imgs.dragHandlers">
     <form @submit.prevent="submit">
-      <textarea v-model="content" rows="3" maxlength="5000" placeholder="무슨 일이 일어나고 있나요?" @paste="imgs.onPaste" />
+      <textarea v-model="content" rows="3" :maxlength="MAX_POST_LENGTH" placeholder="무슨 일이 일어나고 있나요?" @paste="imgs.onPaste" />
+      <CharCount :text="content" :max="MAX_POST_LENGTH" />
 
       <div v-if="imgs.items.value.length" class="composer-images" :class="`n${imgs.items.value.length}`">
         <div v-for="(it, i) in imgs.items.value" :key="it.key" class="composer-image">

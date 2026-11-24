@@ -4,6 +4,8 @@ import { postApi } from '@/api'
 import { errorMessage, isMissingApi } from '@/api/http'
 import type { Post } from '@/api/types'
 import QuotedPostBox from '@/components/QuotedPostBox.vue'
+import CharCount from '@/components/CharCount.vue'
+import { MAX_POST_LENGTH } from '@/utils/post'
 
 /**
  * 인용하기 창 (§6.10). 내 글을 쓰고 아래에 원글 상자를 붙여 POST /posts/{id}/quotes 로 보낸다.
@@ -61,11 +63,12 @@ function onBackdrop(e: MouseEvent) {
         ref="textEl"
         v-model="content"
         rows="3"
-        maxlength="5000"
+        :maxlength="MAX_POST_LENGTH"
         placeholder="의견을 덧붙이세요"
         @keydown.ctrl.enter.prevent="submit"
         @keydown.meta.enter.prevent="submit"
       />
+      <CharCount :text="content" :max="MAX_POST_LENGTH" />
       <QuotedPostBox :quote-id="post.id" :post="post" nolink />
       <p v-if="error" class="error">{{ error }}</p>
     </form>

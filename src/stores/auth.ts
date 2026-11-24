@@ -30,8 +30,8 @@ export const useAuthStore = defineStore('auth', () => {
     await fetchMe()
   }
 
-  async function signup(email: string, password: string, nickname: string) {
-    await userApi.signup(email, password, nickname)
+  async function signup(email: string, password: string, nickname: string, handle: string) {
+    await userApi.signup(email, password, nickname, handle)
     await login(email, password)
   }
 

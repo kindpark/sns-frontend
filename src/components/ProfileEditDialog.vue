@@ -6,11 +6,12 @@ import { errorMessage, isMissingApi } from '@/api/http'
 import type { Profile, ProfileUpdate } from '@/api/types'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { handleError } from '@/utils/handle'
 import { IMAGE_TYPES, useImageInput } from '@/utils/useImageInput'
 
 /**
  * 프로필 수정 (X 의 "프로필 수정" 창). PATCH /users/me 에 바뀐 필드만 보낸다.
- * 규칙은 API_SPEC §8.3: handle 4~15자 [a-z0-9_], 이름 50자, 소개 255자.
+ * 규칙은 API_SPEC §8.3: handle 4~15자 [a-z0-9_], 첫 글자 영문, 이름 50자, 소개 255자.
  * 프로필·배경 사진은 글쓰기 창과 같은 방식으로 넣는다 (utils/useImageInput):
  * 사진 위에 끌어다 놓기, 📷 로 파일 고르기, 주소 칸에 붙여넣기(이미지 파일이면 업로드) 또는 주소 입력.
  */
@@ -34,7 +35,6 @@ const avatarFile = ref<HTMLInputElement | null>(null)
 const bannerFile = ref<HTMLInputElement | null>(null)
 const uploading = computed(() => avatar.uploading.value || banner.uploading.value)
 
-const HANDLE_RE = /^[a-z0-9_]{4,15}$/
 const orNull = (s: string) => s.trim() || null
 
 const problems = computed(() => {
@@ -44,7 +44,11 @@ const problems = computed(() => {
   else if (nickname.length > 50) list.push('이름은 50자 이하로 입력하세요.')
   const handle = form.handle.trim()
   if (!handle && p.handle) list.push('@아이디는 비울 수 없습니다.')
-  else if (handle && !HANDLE_RE.test(handle)) list.push('@아이디는 4~15자의 영문 소문자, 숫자, _ 만 쓸 수 있습니다.')
+  else if (handle && handle !== p.handle) {
+    // 안 바꾼 아이디는 검사하지 않는다 (규칙이 생기기 전 아이디도 다른 항목은 수정할 수 있게)
+    const bad = handleError(handle)
+    if (bad) list.push(bad)
+  }
   if (form.bio.trim().length > 255) list.push('소개는 255자 이하로 입력하세요.')
   if (avatar.error.value) list.push(`프로필 사진: ${avatar.error.value}`)
   if (banner.error.value) list.push(`배경 사진: ${banner.error.value}`)

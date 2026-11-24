@@ -16,8 +16,8 @@ import type {
 } from './types'
 
 export const userApi = {
-  signup: (email: string, password: string, nickname: string) =>
-    http.post('/users/signup', { email, password, nickname }),
+  signup: (email: string, password: string, nickname: string, handle: string) =>
+    http.post('/users/signup', { email, password, nickname, handle }),
   /** 성공하면 서버가 httpOnly 쿠키를 설정한다. 응답 본문은 사용하지 않는다. */
   login: (email: string, password: string) => http.post('/users/login', { email, password }),
   /** httpOnly 쿠키는 JavaScript 로 지울 수 없어 서버가 삭제해야 한다. */
