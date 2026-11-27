@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import axios from 'axios'
 import { xApi } from '@/api'
 import { errorMessage, isMissingApi } from '@/api/http'
@@ -34,10 +35,12 @@ function describe(e: unknown) {
   switch (code) {
     case 'X_NOT_CONNECTED':
       return { code, message: 'X 계정이 연동되어 있지 않습니다.' }
+    // 토큰은 서버가 자동으로 갱신한다. 이 코드가 오면 갱신까지 실패한 것(X 에서 앱 권한을 끊음 등)이라 다시 연결해야 한다
     case 'X_TOKEN_EXPIRED':
-      return { code, message: 'X 연동이 만료되었습니다. 스위치를 껐다 켜서 다시 연동해 주세요.' }
+      return { code, message: 'X 연결이 끊어졌습니다. 스위치를 껐다 켜서 다시 연결해 주세요.' }
+    // 우리 하루 한도와 X 의 15분 한도 둘 다 이 코드로 온다
     case 'X_RATE_LIMITED':
-      return { code, message: '오늘 X 피드를 불러올 수 있는 횟수를 다 썼습니다. 내일 다시 시도해 주세요.' }
+      return { code, message: 'X 피드 호출 한도에 도달했습니다. 나중에 다시 시도해 주세요.' }
     case 'X_UNAVAILABLE':
       return { code, message: 'X 피드를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.' }
     default:
@@ -122,7 +125,21 @@ function initialOf(p: XPost) {
   return (p.author.name || p.author.username || '?').trim().charAt(0).toUpperCase()
 }
 
-onMounted(loadStatus)
+/**
+ * X 에서 돌아온 콜백이 실패하면 서버가 /?tab=x&xError=1 로 보낸다 (취소, 시간 초과, 다른 브라우저 등).
+ * 안내를 띄우고 주소에서 xError 는 지운다 -> 새로고침해도 같은 안내가 다시 뜨지 않게
+ */
+const route = useRoute()
+const router = useRouter()
+
+onMounted(() => {
+  if (route.query.xError) {
+    switchErr.value = 'X 연결을 완료하지 못했습니다. 스위치를 다시 눌러 연결해 주세요.'
+    const { xError: _, ...rest } = route.query
+    router.replace({ query: rest })
+  }
+  loadStatus()
+})
 </script>
 
 <template>
@@ -171,8 +188,9 @@ onMounted(loadStatus)
         </span>
         <div class="x-body">
           <div class="x-head">
-            <strong>{{ p.author.name }}</strong>
-            <span class="muted">@{{ p.author.username }}</span>
+            <!-- 작성자 정보가 빠진 글(정지·비공개 계정 등)은 서버가 id 만 채워 보낸다 -->
+            <strong>{{ p.author.name || p.author.username || '알 수 없는 사용자' }}</strong>
+            <span v-if="p.author.username" class="muted">@{{ p.author.username }}</span>
             <span class="muted">·</span>
             <span class="muted" :title="fullDate(p.createdAt)">{{ timeAgo(p.createdAt) }}</span>
             <span class="x-badge" title="X 에서 가져온 글">X</span>
