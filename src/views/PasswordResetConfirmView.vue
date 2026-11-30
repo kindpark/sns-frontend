@@ -61,8 +61,8 @@ async function submit() {
     </template>
 
     <template v-else-if="!token">
-      <p class="error">재설정 링크가 올바르지 않습니다. 메일의 링크를 다시 열거나, 재설정 메일을 다시 요청해 주세요.</p>
-      <p><RouterLink to="/password-reset">재설정 메일 다시 받기</RouterLink></p>
+      <p class="error">본인 확인 정보가 없습니다. 비밀번호 찾기에서 이메일과 닉네임을 다시 입력해 주세요.</p>
+      <p><RouterLink to="/password-reset">비밀번호 찾기로 가기</RouterLink></p>
     </template>
 
     <form v-else @submit.prevent="submit">
@@ -75,6 +75,8 @@ async function submit() {
         <input v-model="passwordConfirm" type="password" autocomplete="new-password" minlength="8" maxlength="72" required />
       </label>
       <p v-if="error" class="error">{{ error }}</p>
+      <!-- 15분이 지났거나 이미 쓴 토큰이면 처음 단계로 돌아갈 길을 보여 준다 -->
+      <p v-if="error"><RouterLink to="/password-reset">처음부터 다시 하기</RouterLink></p>
       <button class="btn primary" :disabled="loading">{{ loading ? '변경 중…' : '비밀번호 변경' }}</button>
     </form>
   </section>

@@ -27,8 +27,13 @@ export const userApi = {
   me: () => http.get<CurrentUser>('/users/me'),
   /** 닉네임으로 가입 이메일 찾기. 닉네임은 중복될 수 있어 마스킹된 이메일 목록을 받는다. */
   findId: (nickname: string) => http.post<FindIdResponse>('/users/find-id', { nickname }),
-  /** 재설정 메일 요청. 가입 여부와 상관없이 같은 응답이 온다. */
-  requestPasswordReset: (email: string) => http.post('/users/password-reset', { email }),
+  /**
+   * 비밀번호 재설정 1단계: 이메일 + 닉네임으로 본인 확인 → 15분짜리 일회용 토큰.
+   * 틀리면 400 INVALID_ACCOUNT_INFO, 이메일당 15분에 5번을 넘으면 429 TOO_MANY_RESET_ATTEMPTS
+   */
+  requestPasswordReset: (email: string, nickname: string) =>
+    http.post<{ token: string }>('/users/password-reset', { email, nickname }),
+  /** 2단계: 토큰으로 새 비밀번호 설정. 만료·사용된 토큰은 400 INVALID_RESET_TOKEN */
   confirmPasswordReset: (token: string, newPassword: string) =>
     http.post('/users/password-reset/confirm', { token, newPassword }),
   /** 닉네임 일괄 조회 (최대 100개) */

@@ -1,20 +1,25 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { userApi } from '@/api'
 import { errorMessage } from '@/api/http'
 
+const router = useRouter()
+
 const email = ref('')
-const sent = ref(false)
+const nickname = ref('')
 const error = ref('')
 const loading = ref(false)
 
+// 1단계: 이메일 + 닉네임으로 본인 확인. 맞으면 받은 토큰을 들고 새 비밀번호 화면으로 바로 간다.
+// 토큰은 # 뒤에 실어 보낸다: 새 비밀번호 화면이 메일 링크와 같은 형식(#token=...)을 그대로 읽고,
+// # 뒤는 서버로 전송되지 않으며, 그 화면이 읽자마자 주소창에서 지운다.
 async function submit() {
   loading.value = true
   error.value = ''
-  sent.value = false
   try {
-    await userApi.requestPasswordReset(email.value)
-    sent.value = true
+    const { data } = await userApi.requestPasswordReset(email.value, nickname.value)
+    await router.push({ name: 'password-reset-confirm', hash: `#token=${encodeURIComponent(data.token)}` })
   } catch (e) {
     error.value = errorMessage(e)
   } finally {
@@ -26,13 +31,12 @@ async function submit() {
 <template>
   <section class="card auth">
     <h1>비밀번호 찾기</h1>
-    <p class="muted">가입한 이메일로 비밀번호 재설정 링크를 보내 드립니다.</p>
+    <p class="muted">가입한 이메일과 닉네임을 입력하면 새 비밀번호를 설정할 수 있습니다.</p>
     <form @submit.prevent="submit">
       <label>이메일<input v-model.trim="email" type="email" autocomplete="username" maxlength="100" required /></label>
+      <label>닉네임<input v-model.trim="nickname" type="text" autocomplete="nickname" maxlength="50" required /></label>
       <p v-if="error" class="error">{{ error }}</p>
-      <!-- 가입 여부가 드러나지 않도록 서버 응답과 상관없이 같은 문구를 보여 준다 -->
-      <p v-if="sent" class="ok">가입된 이메일이라면 재설정 링크를 보냈습니다. 15분 안에 메일을 확인해 주세요.</p>
-      <button class="btn primary" :disabled="loading">{{ loading ? '보내는 중…' : sent ? '다시 보내기' : '재설정 메일 보내기' }}</button>
+      <button class="btn primary" :disabled="loading">{{ loading ? '확인 중…' : '다음' }}</button>
     </form>
     <p class="muted">
       <RouterLink to="/login">로그인</RouterLink> · <RouterLink to="/find-id">아이디 찾기</RouterLink>
