@@ -5,6 +5,7 @@ import { postApi, userApi } from '@/api'
 import { errorMessage, isMissingApi } from '@/api/http'
 import { postImages, type Post, type Profile, type ProfileTab, type ProfileUpdate } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
+import PostComposer from '@/components/PostComposer.vue'
 import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -220,6 +221,18 @@ function onDeleted(id: number) {
   }
 }
 
+/** 내 프로필에서 새 글을 쓰면: 글 수 +1, 지금 탭에 맞는 글이면 목록 맨 앞에 붙인다 */
+async function onCreated(created: Post) {
+  if (sourceCache) sourceCache = [created, ...sourceCache]
+  if (created.parentId == null && profile.value?.postCount != null) {
+    profile.value.postCount += 1
+  }
+  if (!pickMine([created], tab.value).length) return // 예: 답글·재게시 탭이면 그 목록에는 안 넣는다
+  if (posts.value.some((p) => p.id === created.id)) return
+  await users.ensure([created.userId])
+  posts.value = [created, ...posts.value]
+}
+
 watch(
   () => props.id,
   (id) => {
@@ -311,6 +324,9 @@ function goBack() {
       백엔드에 프로필 API(<code>GET /users/{id}/profile</code>)가 아직 없어 기본 정보만 보여줍니다.
     </p>
   </section>
+
+  <!-- 글쓰기 창은 내 프로필에서만. 다른 사람 프로필로 옮기면 isMe 가 false 가 되어 사라진다 -->
+  <PostComposer v-if="isMe" @created="onCreated" />
 
   <nav class="tabs" role="tablist" aria-label="프로필 탭">
     <RouterLink
