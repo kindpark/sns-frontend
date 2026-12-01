@@ -36,7 +36,8 @@ async function load(reset: boolean) {
   const requestId = ++currentRequestId
   try {
     const { data } = await feedApi.list(reset ? null : nextCursor.value)
-    await users.ensure(data.posts.map((p) => p.userId)) // 닉네임을 먼저 받아 두면 깜빡임이 없다
+    // 닉네임을 먼저 받아 두면 깜빡임이 없다. 재게시 카드는 "○○님이 재게시함" 이름도 필요하다
+    await users.ensure(data.posts.flatMap((p) => (p.repostedBy ? [p.userId, p.repostedBy] : [p.userId])))
     //비동기 작업이 모두 끝난 뒤, 이 요청이 최신 요청인지 검증하고 그렇지 않으면 버림
     if(requestId !== currentRequestId){
       return
@@ -171,7 +172,8 @@ const ptr = usePullToRefresh(async () => {
   </div>
 
   <p v-if="loadError" class="error">{{ loadError }}</p>
-  <PostCard v-for="p in posts" :key="p.id" :post="p" link @deleted="removePost" @quoted="onCreated" />
+  <!-- 같은 글이 원글 항목과 재게시 항목으로 두 번 올 수 있어서 key 에 재게시한 사람을 붙인다 -->
+  <PostCard v-for="p in posts" :key="`${p.id}:${p.repostedBy ?? ''}`" :post="p" link @deleted="removePost" @quoted="onCreated" />
   <p v-if="!loading && !posts.length && !loadError" class="muted center">
     아직 글이 없어요. 첫 글을 쓰거나 다른 사용자를 팔로우해 보세요.
   </p>

@@ -64,6 +64,9 @@ export const postApi = {
   create: (content: string, imageUrls: string[] = []) =>
     http.post<Post>('/posts', { content, imageUrl: imageUrls[0] ?? null, imageUrls }),
   get: (id: number) => http.get<Post>(`/posts/${id}`),
+  /** 본인 글 수정 (§6.3). imageUrls 를 보내면 목록 전체를 바꾸므로, 본문만 고칠 때도 지금 이미지를 그대로 보낸다 */
+  update: (id: number, content: string, imageUrls: string[]) =>
+    http.put<Post>(`/posts/${id}`, { content, imageUrl: imageUrls[0] ?? null, imageUrls }),
   /** 본인 글만 삭제할 수 있다 (남의 글이면 403) */
   remove: (id: number) => http.delete(`/posts/${id}`),
   /** 내가 쓴 글 전체 (원글 + 답글, 페이징 없음). 프로필 탭 API 가 생기기 전의 대체 경로 */

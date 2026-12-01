@@ -95,6 +95,10 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 .post-author:hover { text-decoration: underline; }
 .post-handle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .post-head a.muted:hover { text-decoration: underline; }
+/* 재게시 카드 위 "🔁 ○○님이 재게시함" */
+.repost-by { margin: 0 0 2px; font-size: 13px; }
+.repost-by a { color: inherit; font-weight: 700; }
+.repost-by a:hover { text-decoration: underline; }
 .post.large .content { font-size: 17px; }
 .post-date { margin: 0 0 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
 .post-foot .action { padding: 4px 10px; font-size: 13px; color: var(--muted); }
@@ -285,6 +289,10 @@ a.quoted:hover { background: var(--bg); }
 .me { display: inline-flex; align-items: center; gap: 6px; color: var(--text); font-weight: 600; }
 .me:hover span { text-decoration: underline; }
 .content { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 게시글 카드 안 수정 입력창 */
+.edit-box { margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
+.edit-box textarea { width: 100%; resize: vertical; }
+.edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .post-img { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 8px; }
 /* 이미지 2~4장 격자 (§6.11). 2: 좌우 / 3: 왼쪽 큰 것 + 오른쪽 위아래 / 4: 2x2 */
 .post-images.grid {

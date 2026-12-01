@@ -8,6 +8,8 @@ import PostImages from '@/components/PostImages.vue'
 import QuoteDialog from '@/components/QuoteDialog.vue'
 import QuotedPostBox from '@/components/QuotedPostBox.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
+import CharCount from '@/components/CharCount.vue'
+import { MAX_POST_LENGTH } from '@/utils/post'
 import { useAuthStore } from '@/stores/auth'
 import { useUserStore } from '@/stores/users'
 import { fullDate, timeAgo } from '@/utils/format'
@@ -50,6 +52,7 @@ watch(
     repostCount.value = p.repostCount ?? 0
     reposted.value = p.reposted ?? false
     quoteCount.value = p.quoteCount ?? 0
+    content.value = p.content
   }
 )
 
@@ -146,6 +149,36 @@ function onQuoted(created: Post) {
   emit('quoted', created)
 }
 
+// 수정: ⋯ 메뉴 → 본문 자리에 입력창. 이미지는 그대로 두고 본문만 바꾼다 (§6.3)
+const content = ref(props.post.content)
+const editing = ref(false)
+const draft = ref('')
+const saving = ref(false)
+function startEdit() {
+  closeMenu()
+  draft.value = content.value
+  error.value = ''
+  editing.value = true
+}
+function cancelEdit() {
+  editing.value = false
+}
+async function saveEdit() {
+  const text = draft.value.trim()
+  if (!text) return
+  saving.value = true
+  error.value = ''
+  try {
+    const { data } = await postApi.update(props.post.id, text, images.value)
+    content.value = data.content
+    editing.value = false
+  } catch (e) {
+    error.value = errorMessage(e)
+  } finally {
+    saving.value = false
+  }
+}
+
 const deleting = ref(false)
 async function remove() {
   closeMenu()
@@ -177,6 +210,13 @@ defineExpose({
     </RouterLink>
 
     <div class="post-body">
+      <!-- 피드에서 팔로우한 사람의 재게시로 들어온 카드 (§7.0) -->
+      <p v-if="post.repostedBy" class="muted repost-by">
+        🔁
+        <RouterLink :to="{ name: 'profile', params: { id: post.repostedBy } }">{{
+          users.name(post.repostedBy)
+        }}</RouterLink>님이 재게시함
+      </p>
       <header class="post-head">
         <RouterLink :to="profileRoute" class="post-author">{{ users.name(post.userId) }}</RouterLink>
         <span class="muted post-handle">{{ users.handle(post.userId) }}</span>
@@ -199,6 +239,7 @@ defineExpose({
             ⋯
           </button>
           <div v-if="menuOpen" class="menu" role="menu">
+            <button class="menu-item" role="menuitem" @click="startEdit">수정</button>
             <button class="menu-item danger" role="menuitem" @click="remove">삭제</button>
           </div>
         </div>
@@ -208,7 +249,18 @@ defineExpose({
         <RouterLink :to="{ name: 'post', params: { id: post.parentId } }">↩ 답글 · 원글 보기</RouterLink>
       </p>
 
-      <p class="content">{{ post.content }}</p>
+      <!-- 수정 중이면 본문 자리에 입력창. 카드 클릭(스레드 이동)이 일어나지 않게 click 을 막는다 -->
+      <div v-if="editing" class="edit-box" @click.stop>
+        <textarea v-model="draft" rows="3" :maxlength="MAX_POST_LENGTH" :disabled="saving" />
+        <CharCount :text="draft" :max="MAX_POST_LENGTH" />
+        <div class="edit-actions">
+          <button class="btn ghost" :disabled="saving" @click="cancelEdit">취소</button>
+          <button class="btn primary" :disabled="saving || !draft.trim()" @click="saveEdit">
+            {{ saving ? '저장 중…' : '저장' }}
+          </button>
+        </div>
+      </div>
+      <p v-else class="content">{{ content }}</p>
       <PostImages :urls="images" />
       <QuotedPostBox v-if="post.quoteId != null" :quote-id="post.quoteId" :post="post.quotedPost" />
 

@@ -28,6 +28,8 @@ export interface Post {
   quoteId?: number | null
   quoteCount?: number | null
   quotedPost?: Post | null
+  /** 피드 전용. 이 카드가 누구의 재게시로 피드에 들어왔는지 (§7.0). 원글 항목이면 null, 피드 밖 응답엔 없다 */
+  repostedBy?: number | null
   createdAt: string
 }
 
