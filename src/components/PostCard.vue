@@ -10,6 +10,8 @@ import QuotedPostBox from '@/components/QuotedPostBox.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import CharCount from '@/components/CharCount.vue'
 import { MAX_POST_LENGTH } from '@/utils/post'
+import { IMAGE_TYPES } from '@/utils/useImageInput'
+import { useImageList } from '@/utils/useImageList'
 import { useAuthStore } from '@/stores/auth'
 import { useUserStore } from '@/stores/users'
 import { fullDate, timeAgo } from '@/utils/format'
@@ -29,7 +31,10 @@ const emit = defineEmits<{ deleted: [id: number]; quoted: [created: Post] }>()
 const router = useRouter()
 const auth = useAuthStore()
 const users = useUserStore()
-const images = computed(() => postImages(props.post))
+// 수정하면 바로 바뀌어야 해서 ref. 목록이 새 글을 내려주면 watch 가 다시 맞춘다
+const images = ref<string[]>(postImages(props.post))
+const MAX_IMAGES = 4
+const MAX_IMAGE_URL = 255 // post_images.url 컬럼 길이
 
 const likeCount = ref(props.post.likeCount)
 const commentCount = ref(props.post.commentCount)
@@ -53,6 +58,7 @@ watch(
     reposted.value = p.reposted ?? false
     quoteCount.value = p.quoteCount ?? 0
     content.value = p.content
+    images.value = postImages(p)
   }
 )
 
@@ -149,28 +155,45 @@ function onQuoted(created: Post) {
   emit('quoted', created)
 }
 
-// 수정: ⋯ 메뉴 → 본문 자리에 입력창. 이미지는 그대로 두고 본문만 바꾼다 (§6.3)
+// 수정: ⋯ 메뉴 → 본문 자리에 입력창 + 이미지 편집 (추가·빼기, 최대 4장, §6.3 / §6.11).
+// 서버는 imageUrls 를 목록 통째로 바꾸므로, 편집 창의 목록을 그대로 보낸다
 const content = ref(props.post.content)
 const editing = ref(false)
 const draft = ref('')
 const saving = ref(false)
+const editImgs = useImageList({ max: MAX_IMAGES, maxUrl: MAX_IMAGE_URL })
+const editFileEl = ref<HTMLInputElement | null>(null)
+const showEditUrl = ref(false)
+const editUrlInput = ref('')
+function applyEditUrl() {
+  if (editImgs.addUrl(editUrlInput.value)) {
+    editUrlInput.value = ''
+    showEditUrl.value = false
+  }
+}
 function startEdit() {
   closeMenu()
   draft.value = content.value
+  editImgs.reset(images.value)
+  showEditUrl.value = false
+  editUrlInput.value = ''
   error.value = ''
   editing.value = true
 }
 function cancelEdit() {
+  editImgs.clear()
   editing.value = false
 }
 async function saveEdit() {
   const text = draft.value.trim()
-  if (!text) return
+  if (!text || editImgs.uploading.value) return
   saving.value = true
   error.value = ''
   try {
-    const { data } = await postApi.update(props.post.id, text, images.value)
+    const { data } = await postApi.update(props.post.id, text, editImgs.urls.value)
     content.value = data.content
+    images.value = postImages(data)
+    editImgs.clear()
     editing.value = false
   } catch (e) {
     error.value = errorMessage(e)
@@ -250,18 +273,86 @@ defineExpose({
       </p>
 
       <!-- 수정 중이면 본문 자리에 입력창. 카드 클릭(스레드 이동)이 일어나지 않게 click 을 막는다 -->
-      <div v-if="editing" class="edit-box" @click.stop>
-        <textarea v-model="draft" rows="3" :maxlength="MAX_POST_LENGTH" :disabled="saving" />
+      <div
+        v-if="editing"
+        class="edit-box"
+        :class="{ dragging: editImgs.dragging.value }"
+        v-on="editImgs.dragHandlers"
+        @click.stop
+      >
+        <textarea v-model="draft" rows="3" :maxlength="MAX_POST_LENGTH" :disabled="saving" @paste="editImgs.onPaste" />
         <CharCount :text="draft" :max="MAX_POST_LENGTH" />
+
+        <div v-if="editImgs.items.value.length" class="composer-images" :class="`n${editImgs.items.value.length}`">
+          <div v-for="(it, i) in editImgs.items.value" :key="it.key" class="composer-image">
+            <img :src="it.preview ?? it.url ?? ''" :alt="`첨부한 이미지 ${i + 1}`" referrerpolicy="no-referrer" />
+            <button
+              type="button"
+              class="btn icon remove"
+              :aria-label="`이미지 ${i + 1} 빼기`"
+              :disabled="saving"
+              @click="editImgs.remove(it.key)"
+            >
+              ✕
+            </button>
+            <div
+              v-if="it.url == null"
+              class="upload-bar"
+              role="progressbar"
+              :aria-valuenow="it.progress"
+              aria-valuemin="0"
+              aria-valuemax="100"
+            >
+              <span :style="{ width: `${it.progress}%` }" />
+            </div>
+          </div>
+        </div>
+
+        <div v-if="showEditUrl" class="row">
+          <input
+            v-model.trim="editUrlInput"
+            type="url"
+            :maxlength="MAX_IMAGE_URL"
+            placeholder="https://… 이미지 주소"
+            @keydown.enter.prevent="applyEditUrl"
+          />
+          <button type="button" class="btn" @click="applyEditUrl">추가</button>
+        </div>
+        <p v-if="editImgs.error.value" class="error">{{ editImgs.error.value }}</p>
+
         <div class="edit-actions">
+          <div class="row composer-tools">
+            <button
+              type="button"
+              class="btn ghost icon"
+              :title="editImgs.full.value ? `사진은 ${MAX_IMAGES}장까지` : '사진 올리기'"
+              aria-label="사진 올리기"
+              :disabled="saving || editImgs.full.value"
+              @click="editFileEl?.click()"
+            >
+              🖼
+            </button>
+            <button
+              type="button"
+              class="btn ghost icon"
+              title="이미지 주소로 넣기"
+              aria-label="이미지 주소로 넣기"
+              :disabled="saving || editImgs.full.value"
+              @click="showEditUrl = !showEditUrl"
+            >
+              🔗
+            </button>
+            <input ref="editFileEl" type="file" multiple :accept="IMAGE_TYPES.join(',')" hidden @change="editImgs.onPick" />
+            <small class="muted">{{ editImgs.items.value.length }}/{{ MAX_IMAGES }}장</small>
+          </div>
           <button class="btn ghost" :disabled="saving" @click="cancelEdit">취소</button>
-          <button class="btn primary" :disabled="saving || !draft.trim()" @click="saveEdit">
-            {{ saving ? '저장 중…' : '저장' }}
+          <button class="btn primary" :disabled="saving || editImgs.uploading.value || !draft.trim()" @click="saveEdit">
+            {{ editImgs.uploading.value ? '업로드 중…' : saving ? '저장 중…' : '저장' }}
           </button>
         </div>
       </div>
       <p v-else class="content">{{ content }}</p>
-      <PostImages :urls="images" />
+      <PostImages v-if="!editing" :urls="images" />
       <QuotedPostBox v-if="post.quoteId != null" :quote-id="post.quoteId" :post="post.quotedPost" />
 
       <p v-if="large" class="muted post-date">{{ fullDate(post.createdAt) }}</p>

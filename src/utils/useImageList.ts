@@ -106,6 +106,12 @@ export function useImageList(opts: { max: number; maxUrl: number }) {
     items.value = []
     error.value = ''
   }
+
+  /** 이미 올라가 있는 주소들로 다시 시작한다 (글 수정 창을 열 때) */
+  function reset(urls: string[]) {
+    clear()
+    items.value = urls.slice(0, opts.max).map((url) => ({ key: nextKey++, url, preview: null, progress: 100 }))
+  }
   onBeforeUnmount(() => items.value.forEach(revoke))
 
   const drop = useDropZone((dt) => {
@@ -146,6 +152,7 @@ export function useImageList(opts: { max: number; maxUrl: number }) {
     addUrl,
     remove,
     clear,
+    reset,
     onPaste,
     onPick
   }

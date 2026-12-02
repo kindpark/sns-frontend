@@ -292,7 +292,9 @@ a.quoted:hover { background: var(--bg); }
 /* 게시글 카드 안 수정 입력창 */
 .edit-box { margin: 0 0 8px; display: flex; flex-direction: column; gap: 6px; }
 .edit-box textarea { width: 100%; resize: vertical; }
-.edit-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.edit-actions { display: flex; justify-content: flex-end; align-items: center; gap: 6px; }
+.edit-actions .composer-tools { margin-right: auto; }
+.edit-box.dragging { outline: 2px dashed var(--primary); outline-offset: 2px; border-radius: 8px; }
 .post-img { max-width: 100%; border-radius: 8px; display: block; margin-bottom: 8px; }
 /* 이미지 2~4장 격자 (§6.11). 2: 좌우 / 3: 왼쪽 큰 것 + 오른쪽 위아래 / 4: 2x2 */
 .post-images.grid {
