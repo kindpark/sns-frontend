@@ -2,6 +2,7 @@ import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { notificationApi } from '@/api'
+import { refreshSession } from '@/api/http'
 import { useAuthStore } from './auth'
 import { useUserStore } from './users'
 import type { AppNotification } from '@/api/types'
@@ -27,6 +28,8 @@ export const useNotificationStore = defineStore('notifications', () => {
   const toast = ref<AppNotification | null>(null)
   const loadingMore = ref(false)
   let controller: AbortController | null = null
+  /** SSE 가 401 로 refresh 를 한 번 시도했는지. 연결에 성공하면 다시 false */
+  let sseRefreshed = false
   let toastTimer: number | undefined
 
   const unreadCount = computed(() => serverUnread.value)
@@ -121,12 +124,20 @@ export const useNotificationStore = defineStore('notifications', () => {
       openWhenHidden: true,
       async onopen(res) {
         if (res.ok) {
+          sseRefreshed = false
           connected.value = true
           available.value = true
           void refresh() // 끊긴 사이에 온 알림을 채운다
           return
         }
         if (res.status === 401) {
+          // SSE 는 axios 를 안 타서 인터셉터의 refresh 가 없다. 여기서 직접 한 번 시도하고,
+          // 성공하면 일반 에러로 던져 onerror 의 재연결(3초 후)이 새 쿠키로 다시 연다
+          // refresh 직후에도 401 이면(알림 서버가 새 토큰을 못 읽는 등) 무한 재시도하지 않게 한 번만 한다
+          if (!sseRefreshed && (await refreshSession())) {
+            sseRefreshed = true
+            throw new Error('SSE access expired, refreshed')
+          }
           auth.clear()
           throw new FatalError('unauthorized')
         }
