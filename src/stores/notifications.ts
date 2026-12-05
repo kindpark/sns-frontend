@@ -134,9 +134,14 @@ export const useNotificationStore = defineStore('notifications', () => {
           // SSE 는 axios 를 안 타서 인터셉터의 refresh 가 없다. 여기서 직접 한 번 시도하고,
           // 성공하면 일반 에러로 던져 onerror 의 재연결(3초 후)이 새 쿠키로 다시 연다
           // refresh 직후에도 401 이면(알림 서버가 새 토큰을 못 읽는 등) 무한 재시도하지 않게 한 번만 한다
-          if (!sseRefreshed && (await refreshSession())) {
-            sseRefreshed = true
-            throw new Error('SSE access expired, refreshed')
+          if (!sseRefreshed) {
+            const result = await refreshSession()
+            if (result.status === 'ok') {
+              sseRefreshed = true
+              throw new Error('SSE access expired, refreshed')
+            }
+            // 토큰 저장소 일시 장애(503 등): 로그아웃하지 않고 3초 뒤 다시 연결해 본다
+            if (result.status === 'unavailable') throw new Error('SSE refresh unavailable, retry')
           }
           auth.clear()
           throw new FatalError('unauthorized')

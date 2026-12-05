@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { userApi } from '@/api'
 import { errorMessage } from '@/api/http'
+import { PASSWORD_RESET_ENABLED } from '@/config/features'
 
 const nickname = ref('')
 const emails = ref<string[] | null>(null)
@@ -43,7 +44,9 @@ async function submit() {
     </template>
 
     <p class="muted">
-      <RouterLink to="/login">로그인</RouterLink> · <RouterLink to="/password-reset">비밀번호 찾기</RouterLink>
+      <RouterLink to="/login">로그인</RouterLink>
+      <!-- 비밀번호 찾기는 보안 문제로 임시로 숨김 (@/config/features.ts) -->
+      <template v-if="PASSWORD_RESET_ENABLED"> · <RouterLink to="/password-reset">비밀번호 찾기</RouterLink></template>
     </p>
   </section>
 </template>

@@ -17,19 +17,32 @@ export const http = axios.create({ baseURL: '/api/v1', timeout: 10000 })
  */
 const bare = axios.create({ baseURL: '/api/v1', timeout: 10000 })
 
+/**
+ * refresh 결과
+ * - ok: 새 쿠키를 받음
+ * - expired: 서버가 401 로 거절 (만료·이미 사용·폐기됨) → 로그인을 다시 해야 한다
+ * - unavailable: 서버가 503(AUTH_STORE_UNAVAILABLE 등)이거나 응답이 없음 → 로그인은 그대로 두고 에러만 보여 준다
+ */
+export type RefreshResult = { status: 'ok' } | { status: 'expired' } | { status: 'unavailable'; error: unknown }
+
 /** 진행 중인 refresh. 여러 요청이 동시에 401 을 받아도 서버에는 한 번만 보낸다 */
-let refreshing: Promise<boolean> | null = null
+let refreshing: Promise<RefreshResult> | null = null
 
 /**
  * refresh 쿠키로 access 를 다시 받는다. 성공하면 서버가 두 쿠키를 새로 심는다.
  * refresh 토큰은 한 번 쓰면 폐기되므로(로테이션) 동시에 두 번 보내면 두 번째가 401 이 된다.
  * 그래서 진행 중인 요청이 있으면 그 결과를 같이 기다린다.
+ *
+ * 401 과 그 밖의 실패를 나누는 이유: 토큰 저장소(Redis)가 잠깐 죽었을 때 서버는 503 을 준다.
+ * 이걸 401 처럼 다루면 장애 한 번에 모든 사용자가 로그아웃된다.
  */
-export function refreshSession(): Promise<boolean> {
+export function refreshSession(): Promise<RefreshResult> {
   refreshing ??= bare
     .post('/users/refresh')
-    .then(() => true)
-    .catch(() => false)
+    .then((): RefreshResult => ({ status: 'ok' }))
+    .catch((e: unknown): RefreshResult =>
+      axios.isAxiosError(e) && e.response?.status === 401 ? { status: 'expired' } : { status: 'unavailable', error: e }
+    )
     .finally(() => {
       refreshing = null
     })
@@ -53,9 +66,14 @@ http.interceptors.response.use(
     }
 
     // access 만료: refresh 한 번 → 성공하면 원래 요청을 한 번만 다시 보낸다
-    if (!config._retried && (await refreshSession())) {
-      config._retried = true
-      return http(config)
+    if (!config._retried) {
+      const result = await refreshSession()
+      if (result.status === 'ok') {
+        config._retried = true
+        return http(config)
+      }
+      // 일시 장애: 로그인 상태는 두고, 화면에는 refresh 쪽 에러(예: "일시적으로 로그인 정보를 확인할 수 없습니다")를 보여 준다
+      if (result.status === 'unavailable') return Promise.reject(result.error)
     }
 
     // refresh 도 실패(만료·이미 사용·로그아웃됨): 상태를 비우면 App.vue 의 watcher 가 로그인 화면으로 보낸다
