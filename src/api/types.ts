@@ -118,8 +118,9 @@ export type ProfileTab = 'posts' | 'replies' | 'reposts' | 'media'
  */
 export interface AppNotification {
   id: number
-  type: 'follow.created' | 'reply.created' | 'like.created' | 'repost.created' | 'quote.created' | string
-  actorId: number
+  type: 'follow.created' | 'reply.created' | 'like.created' | 'repost.created' | 'quote.created' | 'user.created' | string
+  /** 행동한 사람. 가입인사(user.created)처럼 행동한 사람이 없는 알림은 null */
+  actorId: number | null
   postId: number | null
   createdAt: string
   read: boolean

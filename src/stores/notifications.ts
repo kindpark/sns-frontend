@@ -34,8 +34,14 @@ export const useNotificationStore = defineStore('notifications', () => {
 
   const unreadCount = computed(() => serverUnread.value)
 
+  /** 알림에 보여 줄 사람. 행동한 사람이 없는 알림(가입인사)은 받는 사람 = 나 */
+  function actorOf(n: AppNotification): number | null {
+    return n.actorId ?? useAuthStore().user?.id ?? null
+  }
+
   function messageOf(n: AppNotification) {
-    const who = users.name(n.actorId)
+    const actor = actorOf(n)
+    const who = actor != null ? users.name(actor) : '회원'
     switch (n.type) {
       case 'follow.created':
         return `${who}님이 회원님을 팔로우했습니다.`
@@ -48,16 +54,18 @@ export const useNotificationStore = defineStore('notifications', () => {
       case 'quote.created':
         // postId 는 새 인용 글이라 누르면 인용 글로 간다 (§9.2)
         return `${who}님이 회원님의 글을 인용했습니다.`
+      case 'user.created':
+        return `${who}님! 가입을 환영합니다.`
       default:
         return `${who}님의 새 활동이 있습니다.`
     }
   }
 
-  /** 알림을 누르면 갈 곳: 글이 있으면 그 글, 팔로우면 보낸 사람 프로필 */
+  /** 알림을 누르면 갈 곳: 글이 있으면 그 글, 아니면 그 사람 프로필 (가입인사는 내 프로필), 둘 다 없으면 피드 */
   function targetOf(n: AppNotification) {
-    return n.postId != null
-      ? { name: 'post', params: { id: n.postId } }
-      : { name: 'profile', params: { id: n.actorId } }
+    if (n.postId != null) return { name: 'post', params: { id: n.postId } }
+    const actor = actorOf(n)
+    return actor != null ? { name: 'profile', params: { id: actor } } : { name: 'feed' }
   }
 
   function merge(list: AppNotification[]) {
@@ -75,7 +83,7 @@ export const useNotificationStore = defineStore('notifications', () => {
       ])
       available.value = true
       // 닉네임을 못 받아도 목록은 보여 준다 (문구는 "사용자 #id" 로 나온다)
-      await users.ensure(page.notifications.map((n) => n.actorId)).catch(() => {})
+      await users.ensure(page.notifications.map(actorOf)).catch(() => {})
       items.value = []
       merge(page.notifications)
       nextCursor.value = page.nextCursor
@@ -90,7 +98,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     loadingMore.value = true
     try {
       const { data } = await notificationApi.list(nextCursor.value)
-      await users.ensure(data.notifications.map((n) => n.actorId))
+      await users.ensure(data.notifications.map(actorOf))
       merge(data.notifications)
       nextCursor.value = data.nextCursor
     } finally {
@@ -100,7 +108,7 @@ export const useNotificationStore = defineStore('notifications', () => {
 
   async function push(n: AppNotification) {
     if (items.value.some((x) => x.id === n.id)) return
-    await users.ensure([n.actorId]) // 닉네임을 먼저 받아 두어야 토스트 문구가 바로 맞다
+    await users.ensure([actorOf(n)]) // 닉네임을 먼저 받아 두어야 토스트 문구가 바로 맞다
     merge([n])
     if (!n.read) serverUnread.value += 1
     toast.value = n
@@ -197,6 +205,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     available,
     toast,
     unreadCount,
+    actorOf,
     messageOf,
     targetOf,
     start,

@@ -4,9 +4,17 @@ import { useRouter } from 'vue-router'
 import { useNotificationStore } from '@/stores/notifications'
 import { timeAgo } from '@/utils/format'
 import UserAvatar from '@/components/UserAvatar.vue'
+import { useUserStore } from '@/stores/users'
 import type { AppNotification } from '@/api/types'
 
 const store = useNotificationStore()
+const users = useUserStore()
+
+/** 문구 아래 줄에 붙일 @아이디. 사람을 특정할 수 없으면 빈 문자열 */
+function handleOf(n: AppNotification) {
+  const actor = store.actorOf(n)
+  return actor != null ? users.handle(actor) : ''
+}
 const router = useRouter()
 const open = ref(false)
 const root = ref<HTMLElement | null>(null)
@@ -45,10 +53,10 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
       <p v-if="!store.available && !store.items.length" class="empty">알림 서비스에 연결할 수 없습니다.</p>
       <p v-else-if="!store.items.length" class="empty">새 알림이 없습니다.</p>
       <button v-for="n in store.items" :key="n.id" class="notif" :class="{ unread: !n.read }" @click="go(n)">
-        <UserAvatar :user-id="n.actorId" :size="32" />
+        <UserAvatar :user-id="store.actorOf(n) ?? 0" :size="32" />
         <span class="notif-text">
           <span>{{ store.messageOf(n) }}</span>
-          <small>{{ timeAgo(n.createdAt) }}</small>
+          <small>{{ handleOf(n) ? `${handleOf(n)} · ` : '' }}{{ timeAgo(n.createdAt) }}</small>
         </span>
       </button>
       <button v-if="store.nextCursor" class="notif more" :disabled="store.loadingMore" @click.stop="store.loadMore()">

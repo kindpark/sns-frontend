@@ -8,8 +8,10 @@ export const useUserStore = defineStore('users', () => {
   const byId = reactive<Record<number, PublicUser>>({})
   const pending = new Set<number>()
 
-  async function ensure(ids: number[]) {
-    const missing = [...new Set(ids)].filter((id) => byId[id] === undefined && !pending.has(id))
+  async function ensure(ids: (number | null | undefined)[]) {
+    // null 이 섞이면 ?ids=1,,3 처럼 나가 묶음 조회 전체가 실패한다. 먼저 걸러 낸다
+    const valid = ids.filter((id): id is number => id != null)
+    const missing = [...new Set(valid)].filter((id) => byId[id] === undefined && !pending.has(id))
     if (!missing.length) return
     missing.forEach((id) => pending.add(id))
     try {
