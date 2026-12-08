@@ -3,6 +3,7 @@ import { reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { errorMessage } from '@/api/http'
+import { PASSWORD_RESET_ENABLED } from '@/config/features'
 
 const auth = useAuthStore()
 const router = useRouter()
@@ -39,7 +40,9 @@ async function submit() {
     </form>
     <p class="muted">계정이 없나요? <RouterLink to="/signup">회원가입</RouterLink></p>
     <p class="muted">
-      <RouterLink to="/find-id">아이디 찾기</RouterLink> · <RouterLink to="/password-reset">비밀번호 찾기</RouterLink>
+      <RouterLink to="/find-id">아이디 찾기</RouterLink>
+      <!-- 비밀번호 찾기는 보안 문제로 임시로 숨김 (@/config/features.ts) -->
+      <template v-if="PASSWORD_RESET_ENABLED"> · <RouterLink to="/password-reset">비밀번호 찾기</RouterLink></template>
     </p>
   </section>
 </template>
