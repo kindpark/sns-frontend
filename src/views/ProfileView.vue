@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { postApi, userApi } from '@/api'
+import { chatApi, postApi, userApi } from '@/api'
 import { errorMessage, isMissingApi } from '@/api/http'
 import { postImages, type Post, type Profile, type ProfileTab, type ProfileUpdate } from '@/api/types'
 import PostCard from '@/components/PostCard.vue'
@@ -9,6 +9,7 @@ import PostComposer from '@/components/PostComposer.vue'
 import ProfileEditDialog from '@/components/ProfileEditDialog.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useChatStore } from '@/stores/chats'
 import { useImageViewer } from '@/stores/imageViewer'
 import { useUserStore } from '@/stores/users'
 import { joinedText } from '@/utils/format'
@@ -52,6 +53,25 @@ const followBusy = ref(false)
 const followMsg = ref('')
 const followErr = ref('')
 const editOpen = ref(false)
+
+// ---- 쪽지 (§15) ----
+const chats = useChatStore()
+const dmBusy = ref(false)
+
+/** 이 사람과의 방을 열고(없으면 서버가 만든다) 대화 화면으로 간다. 보낼 수 있는지는 보낼 때 서버가 판단한다 */
+async function openDm() {
+  if (dmBusy.value) return
+  dmBusy.value = true
+  followErr.value = ''
+  try {
+    const { data } = await chatApi.openRoom(props.id)
+    router.push({ name: 'chat-room', params: { roomId: data.id }, query: { with: data.otherUserId } })
+  } catch (e) {
+    followErr.value = errorMessage(e)
+  } finally {
+    dmBusy.value = false
+  }
+}
 
 let profileSeq = 0
 
@@ -292,16 +312,27 @@ function goBack() {
         :name="profile.nickname"
       />
       <button v-if="isMe" class="btn" @click="editOpen = true">프로필 수정</button>
-      <button
-        v-else
-        class="btn follow-btn"
-        :class="following ? 'following' : 'primary'"
-        :disabled="followBusy"
-        @click="toggleFollow"
-      >
-        <span class="label-default">{{ following ? '팔로잉' : '팔로우' }}</span>
-        <span v-if="following" class="label-hover">언팔로우</span>
-      </button>
+      <span v-else class="row profile-actions">
+        <button
+          v-if="chats.available"
+          class="btn"
+          :disabled="dmBusy"
+          :aria-label="`${profile.nickname}님에게 쪽지 보내기`"
+          title="쪽지 보내기"
+          @click="openDm"
+        >
+          📩
+        </button>
+        <button
+          class="btn follow-btn"
+          :class="following ? 'following' : 'primary'"
+          :disabled="followBusy"
+          @click="toggleFollow"
+        >
+          <span class="label-default">{{ following ? '팔로잉' : '팔로우' }}</span>
+          <span v-if="following" class="label-hover">언팔로우</span>
+        </button>
+      </span>
     </div>
 
     <h1 class="profile-name">{{ profile.nickname }}</h1>

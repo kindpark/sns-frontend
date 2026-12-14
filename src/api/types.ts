@@ -159,3 +159,34 @@ export interface XTimelinePage {
   items: XPost[]
   nextCursor: string | null
 }
+
+/** 쪽지 메시지 (API_SPEC §15.2.3). 삭제된 메시지는 deleted = true, content = null */
+export interface ChatMessage {
+  id: number
+  roomId: number
+  senderId: number
+  content: string | null
+  createdAt: string
+  /** 받는 사람이 읽었나 */
+  read: boolean
+  deleted: boolean
+}
+
+/** 1:1 대화방 (§15.2.1, §15.2.2). 방 열기 응답에는 lastMessage, unreadCount 가 없다 */
+export interface ChatRoom {
+  id: number
+  otherUserId: number
+  createdAt: string
+  lastMessage?: ChatMessage | null
+  unreadCount?: number
+}
+
+export interface ChatRoomPage {
+  rooms: ChatRoom[]
+  nextCursor: number | null
+}
+
+export interface ChatMessagePage {
+  messages: ChatMessage[]
+  nextCursor: number | null
+}

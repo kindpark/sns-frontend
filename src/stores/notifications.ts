@@ -3,7 +3,10 @@ import { defineStore } from 'pinia'
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 import { notificationApi } from '@/api'
 import { refreshSession } from '@/api/http'
+import type { RouteLocationRaw } from 'vue-router'
+import router from '@/router'
 import { useAuthStore } from './auth'
+import { useChatStore } from './chats'
 import { useUserStore } from './users'
 import type { AppNotification } from '@/api/types'
 
@@ -25,7 +28,8 @@ export const useNotificationStore = defineStore('notifications', () => {
   const serverUnread = ref(0)
   const connected = ref(false)
   const available = ref(true) // 알림 서비스가 있는지 (목록 API 가 404 면 false)
-  const toast = ref<AppNotification | null>(null)
+  /** 화면 아래에 잠깐 뜨는 안내. 누르면 to 로 간다 (활동 알림과 새 쪽지가 같이 쓴다) */
+  const toast = ref<{ text: string; to: RouteLocationRaw } | null>(null)
   const loadingMore = ref(false)
   let controller: AbortController | null = null
   /** SSE 가 401 로 refresh 를 한 번 시도했는지. 연결에 성공하면 다시 false */
@@ -111,9 +115,44 @@ export const useNotificationStore = defineStore('notifications', () => {
     await users.ensure([actorOf(n)]) // 닉네임을 먼저 받아 두어야 토스트 문구가 바로 맞다
     merge([n])
     if (!n.read) serverUnread.value += 1
-    toast.value = n
+    showToast(messageOf(n), targetOf(n))
+  }
+
+  function showToast(text: string, to: RouteLocationRaw) {
+    toast.value = { text, to }
     window.clearTimeout(toastTimer)
     toastTimer = window.setTimeout(() => (toast.value = null), 4000)
+  }
+
+  function dismissToast() {
+    window.clearTimeout(toastTimer)
+    toast.value = null
+  }
+
+  /**
+   * 새 쪽지 신호 (SSE event: dm). 인스타·메신저처럼 벨 목록에는 남기지 않고
+   * 쪽지 배지·열린 쪽지 화면만 다시 받고 토스트를 띄운다.
+   * data: { actorId: 보낸 사람, roomId: 방 } (없어도 동작한다: 토스트 문구가 "새 쪽지" 로, 누르면 쪽지 목록으로)
+   */
+  async function pushDm(raw: string) {
+    useChatStore().onIncoming()
+    let data: { actorId?: number | null; roomId?: number | null } = {}
+    try {
+      data = raw ? JSON.parse(raw) : {}
+    } catch {
+      /* 내용이 깨져도 신호로는 쓴다 */
+    }
+    const { actorId, roomId } = data
+    // 그 방을 보고 있으면 대화창에 바로 나타나니 토스트는 띄우지 않는다
+    const current = router.currentRoute.value
+    if (roomId != null && current.name === 'chat-room' && Number(current.params.roomId) === roomId) return
+    if (actorId != null) await users.ensure([actorId])
+    const text = actorId != null ? `${users.name(actorId)}님이 쪽지를 보냈습니다.` : '새 쪽지가 도착했습니다.'
+    const to: RouteLocationRaw =
+      roomId != null
+        ? { name: 'chat-room', params: { roomId }, query: actorId != null ? { with: actorId } : {} }
+        : { name: 'chats' }
+    showToast(text, to)
   }
 
   function start() {
@@ -161,6 +200,10 @@ export const useNotificationStore = defineStore('notifications', () => {
         throw new Error(`SSE open failed: ${res.status}`) // 5xx·네트워크 오류는 재시도
       },
       onmessage(ev) {
+        if (ev.event === 'dm') {
+          void pushDm(ev.data)
+          return
+        }
         if (ev.event !== 'notification' || !ev.data) return
         try {
           void push(JSON.parse(ev.data) as AppNotification)
@@ -209,6 +252,7 @@ export const useNotificationStore = defineStore('notifications', () => {
     connected,
     available,
     toast,
+    dismissToast,
     unreadCount,
     actorOf,
     messageOf,

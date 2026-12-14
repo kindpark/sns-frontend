@@ -4,12 +4,14 @@ import { useRouter, useRoute } from 'vue-router'
 import { errorMessage } from '@/api/http'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/notifications'
+import { useChatStore } from '@/stores/chats'
 import ImageViewer from '@/components/ImageViewer.vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
 
 const auth = useAuthStore()
 const notifications = useNotificationStore()
+const chats = useChatStore()
 const router = useRouter()
 const route = useRoute()
 
@@ -19,8 +21,10 @@ watch(
   (loggedIn) => {
     if (loggedIn) {
       notifications.start()
+      chats.start()
     } else {
       notifications.stop()
+      chats.stop()
       if (route.meta.auth) router.push({ name: 'login' })
     }
   },
@@ -39,6 +43,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('dragover', blockStrayFileDrop)
   window.removeEventListener('drop', blockStrayFileDrop)
 })
+
+/** 토스트를 누르면 그 알림·쪽지로 간다 */
+function openToast() {
+  const to = notifications.toast?.to
+  notifications.dismissToast()
+  if (to) router.push(to)
+}
 
 const logoutError = ref('')
 
@@ -61,6 +72,16 @@ async function logout() {
         <span>{{ auth.user.nickname }}</span>
         <small>#{{ auth.user.id }}</small>
       </RouterLink>
+      <RouterLink
+        v-if="chats.available"
+        :to="{ name: 'chats' }"
+        class="btn ghost bell-btn"
+        :aria-label="`쪽지${chats.unread ? `, 안 읽은 쪽지 ${chats.unread}개` : ''}`"
+        title="쪽지"
+      >
+        📩
+        <span v-if="chats.unread" class="badge">{{ chats.unread > 9 ? '9+' : chats.unread }}</span>
+      </RouterLink>
       <NotificationBell />
       <span v-if="logoutError" class="error">{{ logoutError }}</span>
       <button class="btn ghost" @click="logout">로그아웃</button>
@@ -72,7 +93,9 @@ async function logout() {
   </main>
 
   <Transition name="fade">
-    <div v-if="notifications.toast" class="toast" role="status">{{ notifications.messageOf(notifications.toast) }}</div>
+    <button v-if="notifications.toast" class="toast" role="status" @click="openToast">
+      {{ notifications.toast.text }}
+    </button>
   </Transition>
 
   <ImageViewer />

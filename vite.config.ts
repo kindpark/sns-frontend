@@ -11,6 +11,8 @@ export default defineConfig(({ mode }) => {
   const notificationTarget = env.VITE_NOTIFICATION_TARGET || target
   // 글·피드(post-feed-service, 8082). 게이트웨이를 쓸 때는 같은 주소, 직접 띄울 때는 VITE_POST_TARGET=http://localhost:8082
   const postTarget = env.VITE_POST_TARGET || target
+  // 쪽지(chat, 8083). 게이트웨이를 쓸 때는 같은 주소, 직접 띄울 때는 VITE_CHAT_TARGET=http://localhost:8083
+  const chatTarget = env.VITE_CHAT_TARGET || target
 
   /**
    * 브라우저 입장에서 /api 는 같은 출처(이 Vite 서버)다. 그런데 Origin 헤더를 그대로 넘기면
@@ -34,6 +36,7 @@ export default defineConfig(({ mode }) => {
       proxy: {
         '/api/v1/notifications': to(notificationTarget),
         // post-feed 가 주인인 경로. /users/{id}/posts(탭 목록·글 수)만 post-feed 이고 나머지 /users 는 user-service
+        '/api/v1/chats': to(chatTarget),
         '/api/v1/posts': to(postTarget),
         '/api/v1/feeds': to(postTarget),
         '/api/v1/images': to(postTarget),

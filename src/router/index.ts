@@ -34,6 +34,18 @@ const router = createRouter({
       props: (route) => ({ id: Number(route.params.id), kind: 'followings' }),
       meta: { auth: true }
     },
+    { path: '/messages', name: 'chats', component: () => import('@/views/ChatListView.vue'), meta: { auth: true } },
+    {
+      // ?with=상대 id: 방 API 가 상대를 따로 알려 주지 않아서 목록·프로필에서 넘겨준다 (없으면 메시지에서 찾는다)
+      path: '/messages/:roomId(\\d+)',
+      name: 'chat-room',
+      component: () => import('@/views/ChatRoomView.vue'),
+      props: (route) => ({
+        roomId: Number(route.params.roomId),
+        withId: Number(route.query.with) || null
+      }),
+      meta: { auth: true }
+    },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { guest: true } },
     { path: '/signup', name: 'signup', component: () => import('@/views/SignupView.vue'), meta: { guest: true } },
     { path: '/find-id', name: 'find-id', component: () => import('@/views/FindIdView.vue'), meta: { guest: true } },

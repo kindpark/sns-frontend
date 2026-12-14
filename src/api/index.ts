@@ -1,5 +1,9 @@
 import { http } from './http'
 import type {
+  ChatMessage,
+  ChatMessagePage,
+  ChatRoom,
+  ChatRoomPage,
   XConnection,
   XTimelinePage,
   CurrentUser,
@@ -125,4 +129,25 @@ export const xApi = {
   disconnect: () => http.delete('/integrations/x'),
   timeline: (cursor: string | null, size = 10) =>
     http.get<XTimelinePage>('/integrations/x/timeline', { params: { cursor: cursor ?? undefined, size } })
+}
+
+/** 쪽지 (chat-service, API_SPEC §15). 실시간 없음: 화면이 주기적으로 다시 받는다 */
+export const chatApi = {
+  /** 상대와의 방. 있으면 200, 없으면 만들고 201. 둘 다 같은 모양 */
+  openRoom: (targetUserId: number) => http.post<ChatRoom>('/chats/rooms', { targetUserId }),
+  /** 내 방 목록 (최근 메시지순). 메시지가 없는 방은 빠진다 */
+  rooms: (cursor: number | null, size = 20) =>
+    http.get<ChatRoomPage>('/chats/rooms', { params: { cursor: cursor ?? undefined, size } }),
+  /** 방의 메시지 (최신순, 커서 = 메시지 id) */
+  messages: (roomId: number, cursor: number | null, size = 30) =>
+    http.get<ChatMessagePage>(`/chats/rooms/${roomId}/messages`, { params: { cursor: cursor ?? undefined, size } }),
+  /** 받는 사람이 나를 팔로우하지 않으면 403 CHAT_NOT_ALLOWED */
+  send: (roomId: number, content: string) =>
+    http.post<ChatMessage>(`/chats/rooms/${roomId}/messages`, { content }),
+  /** 이 방에서 상대가 보낸 메시지를 모두 읽음 */
+  markRead: (roomId: number) => http.post(`/chats/rooms/${roomId}/read`),
+  update: (messageId: number, content: string) =>
+    http.put<ChatMessage>(`/chats/messages/${messageId}`, { content }),
+  remove: (messageId: number) => http.delete(`/chats/messages/${messageId}`),
+  unreadCount: () => http.get<{ count: number }>('/chats/unread-count')
 }
