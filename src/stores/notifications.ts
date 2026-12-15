@@ -136,18 +136,25 @@ export const useNotificationStore = defineStore('notifications', () => {
    */
   async function pushDm(raw: string) {
     useChatStore().onIncoming()
-    let data: { actorId?: number | null; roomId?: number | null } = {}
+    let data: { 
+      actorId?: number | null;
+       roomId?: number | null;
+      content?: string | null } = {}
     try {
       data = raw ? JSON.parse(raw) : {}
     } catch {
       /* 내용이 깨져도 신호로는 쓴다 */
     }
-    const { actorId, roomId } = data
+    const { actorId, roomId, content } = data
     // 그 방을 보고 있으면 대화창에 바로 나타나니 토스트는 띄우지 않는다
     const current = router.currentRoute.value
     if (roomId != null && current.name === 'chat-room' && Number(current.params.roomId) === roomId) return
     if (actorId != null) await users.ensure([actorId])
-    const text = actorId != null ? `${users.name(actorId)}님이 쪽지를 보냈습니다.` : '새 쪽지가 도착했습니다.'
+    const name = actorId != null ? users.name(actorId) : null 
+    const text = name && content
+    ? `${name}: ${content}`
+  : name ? `${name}님이 쪽지를 보냈습니다.` 
+  : '새 쪽지가 도착했습니다.'
     const to: RouteLocationRaw =
       roomId != null
         ? { name: 'chat-room', params: { roomId }, query: actorId != null ? { with: actorId } : {} }
