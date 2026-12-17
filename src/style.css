@@ -105,6 +105,11 @@ input:focus, textarea:focus { outline: 2px solid var(--primary); outline-offset:
 .post-foot .action.active { color: var(--danger); }
 .post-foot .action.repost.active { color: #00a86b; font-weight: 600; }
 .share-wrap { position: relative; }
+/* 하트(토글)와 숫자(누른 사람 목록)는 다른 버튼이지만 한 덩어리로 보이게 붙인다 */
+.like-wrap { display: flex; align-items: center; }
+.like-wrap .action:first-child { padding-right: 4px; }
+.post-foot .action.like-count { min-width: 28px; padding-left: 4px; }
+.like-count:hover:not(:disabled) { text-decoration: underline; }
 .share-menu { left: 0; right: auto; }
 
 /* ---- 인용 글 안의 원글 상자 (§6.10) ---- */

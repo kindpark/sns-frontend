@@ -47,6 +47,12 @@ export interface PostPage {
 
 export type FeedResponse = PostPage
 
+/** GET /posts/{id}/likes 응답 (§6.7). 최근에 누른 순, nextCursor 는 post_likes 행 id */
+export interface LikeUsersPage {
+  userIds: number[]
+  nextCursor: number | null
+}
+
 /** GET /users/me 응답 (로그인한 본인 정보) */
 export interface CurrentUser {
   id: number
