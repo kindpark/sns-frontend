@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { postApi } from '@/api'
 import { errorMessage } from '@/api/http'
 import { postImages, type Post } from '@/api/types'
+import LikeUsersDialog from '@/components/LikeUsersDialog.vue'
 import PostImages from '@/components/PostImages.vue'
 import QuoteDialog from '@/components/QuoteDialog.vue'
 import QuotedPostBox from '@/components/QuotedPostBox.vue'
@@ -23,6 +24,7 @@ import { fullDate, timeAgo } from '@/utils/format'
  *  - large: 스레드에서 지금 보고 있는 글. 글자를 키우고 정확한 작성 시각을 보여준다
  * 본인 글이면 ⋯ 메뉴에서 삭제할 수 있고, 삭제되면 deleted 이벤트로 목록에서 빼게 한다.
  * 🔁 를 누르면 재게시 / 인용하기 메뉴. 인용 글을 쓰면 quoted 이벤트로 새 글을 넘긴다.
+ * 하트를 누르면 좋아요 토글, 옆의 숫자를 누르면 누른 사람 목록 (§6.7).
  * 인용 글이면 본문 아래에 원글 상자를 그린다 (§6.10).
  */
 const props = defineProps<{ post: Post; link?: boolean; hideParent?: boolean; large?: boolean }>()
@@ -144,6 +146,8 @@ function toggleShareMenu() {
   document.addEventListener('click', onShareOutside, true)
 }
 onBeforeUnmount(closeShareMenu)
+
+const showLikeUsers = ref(false)
 
 const quoting = ref(false)
 function openQuote() {
@@ -381,19 +385,34 @@ defineExpose({
             <button class="menu-item" role="menuitem" @click="openQuote">인용하기</button>
           </div>
         </div>
-        <button
-          class="btn ghost action"
-          :class="{ active: liked }"
-          :disabled="busy"
-          :aria-pressed="liked"
-          :title="liked ? '좋아요 취소' : '좋아요'"
-          @click="toggleLike"
-        >
-          {{ liked ? '❤️' : '🤍' }} <span>{{ likeCount }}</span>
-        </button>
+        <div class="like-wrap">
+          <button
+            class="btn ghost action"
+            :class="{ active: liked }"
+            :disabled="busy"
+            :aria-pressed="liked"
+            aria-label="좋아요"
+            :title="liked ? '좋아요 취소' : '좋아요'"
+            @click="toggleLike"
+          >
+            {{ liked ? '❤️' : '🤍' }}
+          </button>
+          <button
+            class="btn ghost action like-count"
+            :class="{ active: liked }"
+            :disabled="likeCount === 0"
+            aria-haspopup="dialog"
+            :aria-label="`좋아요 ${likeCount}개, 누른 사람 보기`"
+            title="좋아요 누른 사람 보기"
+            @click="showLikeUsers = true"
+          >
+            {{ likeCount }}
+          </button>
+        </div>
       </footer>
       <p v-if="error" class="error">{{ error }}</p>
     </div>
+    <LikeUsersDialog v-if="showLikeUsers" :post-id="post.id" @close="showLikeUsers = false" />
     <QuoteDialog v-if="quoting" :post="post" @close="quoting = false" @quoted="onQuoted" />
   </article>
 </template>
