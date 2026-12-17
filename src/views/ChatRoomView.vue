@@ -88,8 +88,12 @@ async function scrollToBottom() {
   if (log.value) log.value.scrollTop = log.value.scrollHeight
 }
 
-/** 상대가 보낸 안 읽은 메시지가 있으면 읽음으로 바꾸고 상단 숫자를 다시 받는다 */
+/**
+ * 상대가 보낸 안 읽은 메시지가 있으면 읽음으로 바꾸고 상단 숫자를 다시 받는다.
+ * 탭이 가려져 있으면 아직 본 게 아니므로 건너뛴다 (SSE 신호는 가려진 탭에도 온다). 돌아오면 onVisible 이 처리한다
+ */
 async function markReadIfNeeded() {
+  if (document.visibilityState !== 'visible') return
   const hasUnread = messages.value.some((m) => m.senderId !== me.value && !m.read && !m.deleted)
   if (!hasUnread) return
   try {
@@ -150,15 +154,21 @@ const canSend = computed(() => draft.value.trim().length > 0 && draft.value.leng
 
 async function send() {
   if (!canSend.value) return
+  const roomId = props.roomId
+  const text = draft.value
   sending.value = true
   sendError.value = ''
+  // 응답을 기다렸다 비우면 그사이 친 다음 글자까지 지워지므로 먼저 비운다
+  draft.value = ''
   try {
-    const { data } = await chatApi.send(props.roomId, draft.value)
+    const { data } = await chatApi.send(roomId, text)
+    if (roomId !== props.roomId) return // 보내는 사이 다른 방으로 옮겼다
     put([data])
-    draft.value = ''
     await scrollToBottom()
   } catch (e) {
-    // 403 CHAT_NOT_ALLOWED: 상대가 나를 팔로우하지 않음. 쓴 글은 지우지 않는다
+    if (roomId !== props.roomId) return
+    // 403 CHAT_NOT_ALLOWED: 상대가 나를 팔로우하지 않음. 쓴 글을 되돌려 놓고, 그사이 친 글은 뒤에 붙인다
+    draft.value = draft.value ? `${text}\n${draft.value}` : text
     sendError.value = errorMessage(e)
   } finally {
     sending.value = false
@@ -255,7 +265,16 @@ watch(
 watch(otherId, (id) => {
   if (id != null) void users.ensure([id])
 }, { immediate: true })
-onBeforeUnmount(() => window.clearInterval(timer))
+
+/** 탭으로 돌아오면 폴링을 기다리지 않고 바로 다시 받고 읽음 처리한다 */
+function onVisible() {
+  if (document.visibilityState === 'visible') void loadLatest(false)
+}
+document.addEventListener('visibilitychange', onVisible)
+onBeforeUnmount(() => {
+  window.clearInterval(timer)
+  document.removeEventListener('visibilitychange', onVisible)
+})
 </script>
 
 <template>
