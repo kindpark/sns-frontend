@@ -13,6 +13,8 @@ import type { AppNotification } from '@/api/types'
 class FatalError extends Error {}
 
 const MAX_ITEMS = 200
+/** 서버 ping 은 15초마다 온다. 세 번 연속 안 오면 끊긴 것으로 본다 */
+const SILENCE_MS = 45_000
 
 /**
  * 알림 (API_SPEC §13).
@@ -35,6 +37,9 @@ export const useNotificationStore = defineStore('notifications', () => {
   /** SSE 가 401 로 refresh 를 한 번 시도했는지. 연결에 성공하면 다시 false */
   let sseRefreshed = false
   let toastTimer: number | undefined
+  let silenceTimer: number | undefined
+  /** 서버가 ping 을 보내는지. ping 이 없는 예전 서버에서 45초마다 재연결하지 않게, 한 번 받은 뒤부터 감시한다 */
+  let pingSupported = false
 
   const unreadCount = computed(() => serverUnread.value)
 
@@ -162,6 +167,18 @@ export const useNotificationStore = defineStore('notifications', () => {
     showToast(text, to)
   }
 
+  /** 무엇이든 받을 때마다 다시 잰다. 조용히 끊긴 연결은 onclose·onerror 가 안 불려서 시간으로만 알 수 있다 */
+  function watchSilence() {
+    window.clearTimeout(silenceTimer)
+    if (!pingSupported) return
+    silenceTimer = window.setTimeout(() => {
+      controller?.abort()
+      controller = null
+      connected.value = false
+      start()
+    }, SILENCE_MS)
+  }
+
   function start() {
     const auth = useAuthStore()
     if (controller || !auth.isAuthenticated) return
@@ -181,6 +198,7 @@ export const useNotificationStore = defineStore('notifications', () => {
           sseRefreshed = false
           connected.value = true
           available.value = true
+          watchSilence()
           void refresh() // 끊긴 사이에 온 알림을 채운다
           return
         }
@@ -207,6 +225,8 @@ export const useNotificationStore = defineStore('notifications', () => {
         throw new Error(`SSE open failed: ${res.status}`) // 5xx·네트워크 오류는 재시도
       },
       onmessage(ev) {
+        if (ev.event === 'ping') pingSupported = true
+        watchSilence()
         if (ev.event === 'dm') {
           void pushDm(ev.data)
           return
@@ -219,10 +239,12 @@ export const useNotificationStore = defineStore('notifications', () => {
         }
       },
       onclose() {
+        window.clearTimeout(silenceTimer)
         connected.value = false
         throw new Error('SSE closed') // 서버가 닫아도 재연결
       },
       onerror(err) {
+        window.clearTimeout(silenceTimer)
         connected.value = false
         if (err instanceof FatalError) throw err // 재시도 중단
         return 3000 // 3초 후 재연결
@@ -233,6 +255,7 @@ export const useNotificationStore = defineStore('notifications', () => {
   }
 
   function stop() {
+    window.clearTimeout(silenceTimer)
     controller?.abort()
     controller = null
     connected.value = false
