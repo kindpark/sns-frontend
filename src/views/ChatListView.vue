@@ -50,7 +50,8 @@ async function load(reset: boolean) {
   error.value = ''
   try {
     const { data } = await chatApi.rooms(reset ? null : nextCursor.value)
-    await users.ensure(data.rooms.map((r) => r.otherUserId))
+    // 이미 아는 사람도 다시 조회한다: 그사이 탈퇴하거나 이름을 바꿨으면 새로고침 없이 반영된다
+    await users.refresh(data.rooms.map((r) => r.otherUserId))
     if (reset && !loadedMore) {
       mergeRooms(data.rooms, false)
       nextCursor.value = data.nextCursor

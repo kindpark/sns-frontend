@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { chatApi } from '@/api'
-import { errorMessage } from '@/api/http'
+import { errorMessage, isMissingApi } from '@/api/http'
 import type { ChatMessage } from '@/api/types'
 import CharCount from '@/components/CharCount.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -15,6 +15,9 @@ import { parseServerDate } from '@/utils/format'
 const MAX = 2000
 /** 대화방을 보고 있는 동안 새 메시지를 다시 받는 간격 (실시간이 아니라서) */
 const POLL_MS = 5_000
+/** 상대 정보(이름·탈퇴 여부)를 다시 확인하는 간격. 메시지만큼 자주 볼 필요는 없다 */
+const PEER_MS = 30_000
+const UNREACHABLE = '쪽지 서비스에 연결할 수 없습니다.'
 
 const props = defineProps<{ roomId: number; withId: number | null }>()
 
@@ -52,6 +55,9 @@ const otherId = computed<number | null>(() => {
   if (props.withId) return props.withId
   return messages.value.find((m) => m.senderId !== me.value)?.senderId ?? null
 })
+
+/** 탈퇴한 상대. 대화는 남기고 보내기만 막는다 (서버도 403 CHAT_NOT_ALLOWED 로 막는다) */
+const peerGone = computed(() => otherId.value != null && users.isGone(otherId.value))
 
 /** 내가 보낸 마지막 메시지(삭제된 것 제외). 여기에만 "읽음" 을 붙인다 */
 const myLastId = computed(() => {
@@ -105,6 +111,15 @@ async function markReadIfNeeded() {
   }
 }
 
+let peerCheckedAt = 0
+/** 상대가 그사이 탈퇴하거나 이름을 바꿨는지 다시 확인한다. force 가 아니면 PEER_MS 에 한 번만 */
+function refreshPeer(force: boolean) {
+  const id = otherId.value
+  if (id == null || (!force && Date.now() - peerCheckedAt < PEER_MS)) return
+  peerCheckedAt = Date.now()
+  void users.refresh([id])
+}
+
 /** 첫 페이지(최신 메시지들)를 받는다. 처음 열 때와 주기적 갱신에 같이 쓴다 */
 async function loadLatest(first: boolean) {
   if (loading.value) return
@@ -117,10 +132,14 @@ async function loadLatest(first: boolean) {
     put(data.messages)
     if (first) olderCursor.value = data.nextCursor
     notFound.value = false
+    if (error.value === UNREACHABLE) error.value = '' // 다시 연결됐다
     if (first || (byId.value.size > before && stick)) await scrollToBottom()
+    refreshPeer(false)
     await markReadIfNeeded()
   } catch (e) {
-    if (axiosStatus(e) === 404) notFound.value = true
+    // 같은 404 라도 경로가 연결되지 않은 것(프록시·게이트웨이 설정)과 방이 없는 것은 다르다
+    if (isMissingApi(e)) error.value = UNREACHABLE
+    else if (axiosStatus(e) === 404) notFound.value = true
     else if (first) error.value = errorMessage(e)
   } finally {
     loading.value = false
@@ -170,6 +189,8 @@ async function send() {
     // 403 CHAT_NOT_ALLOWED: 상대가 나를 팔로우하지 않음. 쓴 글을 되돌려 놓고, 그사이 친 글은 뒤에 붙인다
     draft.value = draft.value ? `${text}\n${draft.value}` : text
     sendError.value = errorMessage(e)
+    // 막힌 이유가 상대의 탈퇴일 수 있으니 바로 확인한다
+    if (axiosStatus(e) === 403) refreshPeer(true)
   } finally {
     sending.value = false
   }
@@ -263,12 +284,14 @@ watch(
   () => void loadLatest(false)
 )
 watch(otherId, (id) => {
-  if (id != null) void users.ensure([id])
+  if (id != null) refreshPeer(true)
 }, { immediate: true })
 
 /** 탭으로 돌아오면 폴링을 기다리지 않고 바로 다시 받고 읽음 처리한다 */
 function onVisible() {
-  if (document.visibilityState === 'visible') void loadLatest(false)
+  if (document.visibilityState !== 'visible') return
+  refreshPeer(true)
+  void loadLatest(false)
 }
 document.addEventListener('visibilitychange', onVisible)
 onBeforeUnmount(() => {
@@ -280,7 +303,14 @@ onBeforeUnmount(() => {
 <template>
   <div class="page-head">
     <button class="btn ghost icon" aria-label="뒤로" @click="goBack">←</button>
-    <RouterLink v-if="otherId != null" :to="{ name: 'profile', params: { id: otherId } }" class="chat-peer">
+    <span v-if="otherId != null && peerGone" class="chat-peer">
+      <UserAvatar :user-id="otherId" :size="32" />
+      <span class="chat-peer-text">
+        <strong>{{ users.name(otherId) }}</strong>
+        <small class="muted">탈퇴한 사용자</small>
+      </span>
+    </span>
+    <RouterLink v-else-if="otherId != null" :to="{ name: 'profile', params: { id: otherId } }" class="chat-peer">
       <UserAvatar :user-id="otherId" :size="32" />
       <span class="chat-peer-text">
         <strong>{{ users.name(otherId) }}</strong>
@@ -300,7 +330,7 @@ onBeforeUnmount(() => {
           {{ loadingOlder ? '불러오는 중…' : '이전 메시지 보기' }}
         </button>
       </div>
-      <p v-if="!messages.length && !loading" class="muted center chat-empty">
+      <p v-if="!messages.length && !loading && !peerGone" class="muted center chat-empty">
         첫 메시지를 보내 보세요. 상대가 회원님을 팔로우하고 있어야 보낼 수 있습니다.
       </p>
 
@@ -341,7 +371,8 @@ onBeforeUnmount(() => {
       </template>
     </div>
 
-    <form class="chat-compose" @submit.prevent="send">
+    <p v-if="peerGone" class="notice">탈퇴한 사용자와의 대화입니다. 지난 메시지는 볼 수 있지만 새로 보낼 수 없습니다.</p>
+    <form v-else class="chat-compose" @submit.prevent="send">
       <textarea
         v-model="draft"
         rows="2"

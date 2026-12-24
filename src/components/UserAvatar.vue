@@ -13,7 +13,8 @@ const users = useUserStore()
 
 const url = computed(() => (props.src !== undefined ? props.src : (users.get(props.userId)?.profileImageUrl ?? null)))
 const label = computed(() => props.name ?? users.name(props.userId))
-const initial = computed(() => label.value.trim().charAt(0).toUpperCase() || '?')
+// 탈퇴한 사용자는 이름이 '(알 수 없음)' 이라 첫 글자가 '(' 가 된다. '?' 로 보인다
+const initial = computed(() => (props.name === undefined && users.isGone(props.userId) ? '?' : label.value.trim().charAt(0).toUpperCase() || '?'))
 const hue = computed(() => (props.userId * 47) % 360)
 
 const broken = ref(false)
